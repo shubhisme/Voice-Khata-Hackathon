@@ -1,0 +1,125 @@
+"""Request and response bodies. Money is integer paise. Unknown fields are ignored, so a
+client-sent ``shop_id`` (or ``timezone``) has no effect."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Annotated
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+
+from app.models import Customer, Language, Shop
+from app.security import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
+from app.validation import (
+    MAX_EMAIL_LENGTH,
+    clean_name,
+    normalize_email,
+    normalize_upi_id,
+    normalize_whatsapp_number,
+)
+
+# ₹10 crore. Far above any kirana limit, and well inside JavaScript's safe integer range.
+MAX_LIMIT_PAISE = 10_000_000_000
+
+Email = Annotated[str, Field(max_length=MAX_EMAIL_LENGTH + 64), AfterValidator(normalize_email)]
+Password = Annotated[str, Field(min_length=MIN_PASSWORD_LENGTH, max_length=MAX_PASSWORD_LENGTH)]
+LoginPassword = Annotated[str, Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)]
+Name = Annotated[str, StringConstraints(max_length=200), AfterValidator(clean_name)]
+UpiId = Annotated[str | None, Field(max_length=300), AfterValidator(normalize_upi_id)]
+WhatsappNumber = Annotated[
+    str | None, Field(max_length=40), AfterValidator(normalize_whatsapp_number)
+]
+Paise = Annotated[int, Field(ge=0, le=MAX_LIMIT_PAISE, strict=True)]
+
+
+class RequestModel(BaseModel):
+    model_config = ConfigDict(extra="ignore", str_strip_whitespace=False)
+
+
+class SignupIn(RequestModel):
+    email: Email
+    password: Password
+    shop_name: Name
+    owner_name: Name
+    preferred_language: Language
+
+
+class LoginIn(RequestModel):
+    email: Annotated[str, Field(max_length=MAX_EMAIL_LENGTH + 64)]
+    password: LoginPassword
+
+
+class ShopPatchIn(RequestModel):
+    """Only the fields sent are changed. ``timezone`` is not editable."""
+
+    name: Name | None = None
+    owner_name: Name | None = None
+    preferred_language: Language | None = None
+    upi_id: UpiId = None
+    default_credit_limit_paise: Paise | None = None
+
+
+class ShopOut(BaseModel):
+    id: uuid.UUID
+    email: str
+    name: str
+    owner_name: str
+    preferred_language: Language
+    upi_id: str | None
+    default_credit_limit_paise: int
+    timezone: str
+    created_at: datetime
+
+    @classmethod
+    def of(cls, shop: Shop) -> ShopOut:
+        return cls(
+            id=shop.id,
+            email=shop.email,
+            name=shop.name,
+            owner_name=shop.owner_name,
+            preferred_language=shop.preferred_language,
+            upi_id=shop.upi_id,
+            default_credit_limit_paise=shop.default_credit_limit_paise,
+            timezone=shop.timezone,
+            created_at=shop.created_at,
+        )
+
+
+class CustomerCreateIn(RequestModel):
+    name: Name
+    whatsapp_number: WhatsappNumber = None
+    preferred_language: Language | None = None
+    credit_limit_paise: Paise | None = None
+
+
+class CustomerPatchIn(RequestModel):
+    """Only the fields sent are changed; ``null`` clears the optional ones."""
+
+    name: Name | None = None
+    whatsapp_number: WhatsappNumber = None
+    preferred_language: Language | None = None
+    credit_limit_paise: Paise | None = None
+
+
+class CustomerOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    whatsapp_number: str | None
+    preferred_language: Language | None
+    # The customer's language, or the shop's when the customer has none.
+    effective_language: Language
+    credit_limit_paise: int | None
+    created_at: datetime
+
+    @classmethod
+    def of(cls, customer: Customer, shop: Shop) -> CustomerOut:
+        return cls(
+            id=customer.id,
+            name=customer.name,
+            whatsapp_number=customer.whatsapp_number,
+            preferred_language=customer.preferred_language,
+            effective_language=customer.preferred_language or shop.preferred_language,
+            credit_limit_paise=customer.credit_limit_paise,
+            created_at=customer.created_at,
+        )

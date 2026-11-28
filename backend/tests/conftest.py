@@ -3,11 +3,18 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, create_engine, event
+from sqlalchemy.orm import Session, sessionmaker
 
+from app.api.deps import get_db
 from app.config import Settings, get_settings
+from app.main import app
+from app.models import Base
 
 APP_ENV_VARS = [
     "MOCK_MODE",
@@ -25,6 +32,8 @@ APP_ENV_VARS = [
     "APP_SECRET",
     "LOG_LEVEL",
     "WORKER_HEARTBEAT_SECONDS",
+    "SESSION_TTL_HOURS",
+    "SEED_DEMO",
 ]
 
 
@@ -48,3 +57,64 @@ def make_settings(monkeypatch: pytest.MonkeyPatch) -> Callable[..., Settings]:
         return Settings()
 
     return _make
+
+
+# --------------------------------------------------------------------------- database
+
+
+def _enable_sqlite_foreign_keys(dbapi_connection: Any, _record: Any) -> None:
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA foreign_keys=ON")
+    cursor.close()
+
+
+@pytest.fixture
+def engine(tmp_path: Path) -> Iterator[Engine]:
+    """A fresh SQLite file per test, with the full schema. Stands in for Postgres."""
+    eng = create_engine(
+        f"sqlite:///{tmp_path / 'app.db'}",
+        connect_args={"check_same_thread": False},
+        hide_parameters=True,
+    )
+    event.listen(eng, "connect", _enable_sqlite_foreign_keys)
+    Base.metadata.create_all(eng)
+    yield eng
+    eng.dispose()
+
+
+@pytest.fixture
+def db_factory(engine: Engine) -> sessionmaker[Session]:
+    return sessionmaker(bind=engine, expire_on_commit=False)
+
+
+# -------------------------------------------------------------------------------- api
+
+
+@pytest.fixture
+def api(db_factory: sessionmaker[Session]) -> Iterator[Callable[[], TestClient]]:
+    """Factory of TestClients, each with its own cookie jar, sharing one test database."""
+
+    def _get_db() -> Iterator[Session]:
+        session = db_factory()
+        try:
+            yield session
+        finally:
+            session.close()
+
+    app.dependency_overrides[get_db] = _get_db
+    clients: list[TestClient] = []
+
+    def _make() -> TestClient:
+        client = TestClient(app)
+        clients.append(client)
+        return client
+
+    yield _make
+    for client in clients:
+        client.close()
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def client(api: Callable[[], TestClient]) -> TestClient:
+    return api()

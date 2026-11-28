@@ -7,10 +7,22 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import health, status
+from app.api import auth, customers, health, shop, status
+from app.api.csrf import require_json_for_writes
 from app.config import get_settings
 from app.log import configure_logging, log_startup_banner
 from app.modes import detect_modes
+
+# Routes reachable without a session cookie. Everything else must return 401 without one;
+# tests/test_route_auth.py walks app.routes to enforce this for every future route too.
+PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("GET", "/healthz"),
+        ("GET", "/api/status"),
+        ("POST", "/api/auth/signup"),
+        ("POST", "/api/auth/login"),
+    }
+)
 
 
 @asynccontextmanager
@@ -22,9 +34,21 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     configure_logging(get_settings())
-    app = FastAPI(title="Voice Khata API", version="0.1.0", lifespan=lifespan)
+    # Interactive docs and the OpenAPI schema are off: they would be unauthenticated routes.
+    app = FastAPI(
+        title="Voice Khata API",
+        version="0.1.0",
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
+    app.middleware("http")(require_json_for_writes)
     app.include_router(health.router)
     app.include_router(status.router)
+    app.include_router(auth.router)
+    app.include_router(shop.router)
+    app.include_router(customers.router)
     return app
 
 

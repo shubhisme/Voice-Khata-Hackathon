@@ -71,6 +71,22 @@ expect_contains "$(curl -fsS "$WEB/")" "Voice Khata" "landing page loads"
 expect_contains "$(curl -fsS "$WEB/status")" "Voice Khata" "status page loads"
 expect_contains "$(curl -fsS "$WEB/api/status")" '"integrations"' "web proxies /api/* to api"
 
+step "Demo login through the web proxy (feature 01)"
+jar="$(mktemp)"
+login="$(curl -fsS -c "$jar" -H 'Content-Type: application/json' \
+  -d '{"email":"sharma@demo.voicekhata.test","password":"demo1234"}' "$WEB/api/auth/login")"
+expect_contains "$login" '"Sharma General Store"' "seeded demo shop can log in"
+expect_contains "$(curl -fsS -b "$jar" "$WEB/api/auth/me")" '"sharma@demo.voicekhata.test"' "session cookie works via proxy"
+code="$(curl -sS -o /dev/null -w '%{http_code}' "$WEB/api/customers")"
+[ "$code" = "401" ] || fail "protected route without cookie returned $code, expected 401"
+echo "ok: protected route is 401 without a cookie"
+curl -fsS -o /dev/null -b "$jar" -c "$jar" -X POST -H 'Content-Type: application/json' -d '{}' \
+  "$WEB/api/auth/logout"
+code="$(curl -sS -o /dev/null -w '%{http_code}' -b "$jar" "$WEB/api/auth/me")"
+[ "$code" = "401" ] || fail "me after logout returned $code, expected 401"
+echo "ok: logout ends the session"
+rm -f "$jar"
+
 step "Checking containers stayed up (ngrok idles without a token)"
 for svc in db api worker web ngrok; do
   [ -n "$(compose ps -q --status running "$svc")" ] || fail "service $svc is not running"
@@ -79,7 +95,7 @@ done
 
 # ---------------------------------------------------------------------------------------
 # TODO(features 06, 07): ledger flow in mock mode. Not implemented yet. Fill in:
-#   1. log in as the seeded demo shop (feature 01 + 11)
+#   1. log in as the seeded demo shop (login done above; customers come with feature 11)
 #   2. add udhaar:     "Sharma ji ke 450 udhaar, kal denge"
 #   3. query balance:  "Sharma ji ka kitna baaki hai"  -> expect 450
 #   4. record payment: "Sharma ji ne 300 wapas diye"   -> expect balance 150

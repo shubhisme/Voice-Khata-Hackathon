@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     database_url: str = DEFAULT_DATABASE_URL
     app_secret: SecretStr = SecretStr(DEV_APP_SECRET)
 
+    # Auth and seed (feature 01)
+    session_ttl_hours: int = Field(default=168, ge=1, le=24 * 366)
+    seed_demo: bool = True
+
     # Operational
     ngrok_api_url: str = DEFAULT_NGROK_API_URL
     log_level: str = "INFO"

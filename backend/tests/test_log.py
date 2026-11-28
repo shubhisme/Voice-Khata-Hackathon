@@ -8,6 +8,8 @@ import pytest
 from app.config import Settings
 from app.log import (
     RedactSecretsFilter,
+    log_startup_banner,
+    mask_email,
     mask_phone,
     safe_database_target,
     startup_banner_lines,
@@ -77,7 +79,43 @@ def test_banner_mentions_forced_mock(make_settings: Callable[..., Settings]) -> 
     s = make_settings(mock_mode="true")
     text = "\n".join(startup_banner_lines("worker", s, detect_modes(s)))
     assert "forced by MOCK_MODE=true" in text
-    assert "APP_SECRET is the dev default" in text
+
+
+def test_dev_app_secret_logs_exactly_one_warning(
+    make_settings: Callable[..., Settings], caplog: pytest.LogCaptureFixture
+) -> None:
+    s = make_settings()
+    caplog.set_level(logging.INFO)
+    log_startup_banner("api", s, detect_modes(s))
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(warnings) == 1
+    assert "APP_SECRET is the dev default" in warnings[0].getMessage()
+
+
+def test_custom_app_secret_logs_no_warning(
+    make_settings: Callable[..., Settings], caplog: pytest.LogCaptureFixture
+) -> None:
+    s = make_settings(app_secret="a-real-secret-value")
+    caplog.set_level(logging.INFO)
+    log_startup_banner("api", s, detect_modes(s))
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+
+
+@pytest.mark.parametrize(
+    ("raw", "masked"),
+    [
+        ("ramesh@domain.com", "r***@d***.com"),
+        ("sharma@demo.voicekhata.test", "s***@d***.test"),
+        (" a@b.co.in ", "a***@b***.in"),
+        ("a@localhost", "a***@l***"),
+        ("not-an-email", "***"),
+        ("@x.com", "***"),
+        ("", ""),
+        (None, ""),
+    ],
+)
+def test_mask_email(raw: str | None, masked: str) -> None:
+    assert mask_email(raw) == masked
 
 
 def test_safe_database_target() -> None:

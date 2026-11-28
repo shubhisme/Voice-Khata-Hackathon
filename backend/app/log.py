@@ -38,6 +38,18 @@ def mask_phone(phone: str | None) -> str:
     return "".join(out)
 
 
+def mask_email(email: str | None) -> str:
+    """``ramesh@domain.com`` -> ``r***@d***.com``: first letters and the TLD only."""
+    if not email:
+        return ""
+    local, sep, domain = email.strip().partition("@")
+    if not sep or not local or not domain:
+        return REDACTED
+    head, dot, tld = domain.rpartition(".")
+    domain_masked = f"{domain[0]}{REDACTED}.{tld}" if dot and head else f"{domain[0]}{REDACTED}"
+    return f"{local[0]}{REDACTED}@{domain_masked}"
+
+
 class RedactSecretsFilter(logging.Filter):
     """Replaces any configured secret value appearing in a log record with ``***``."""
 
@@ -80,6 +92,12 @@ def safe_database_target(database_url: str) -> str:
     return f"{url.host or '?'}:{url.port or 5432}/{url.database or '?'}"
 
 
+DEV_KEY_WARNING = (
+    "APP_SECRET is the dev default; it keys the login-session token hashes, so set your "
+    "own outside local demos."
+)
+
+
 def startup_banner_lines(service: str, settings: Settings, modes: IntegrationModes) -> list[str]:
     forced = "forced by MOCK_MODE=true" if modes.forced_mock else "auto-detected from env"
     lines = [
@@ -93,8 +111,6 @@ def startup_banner_lines(service: str, settings: Settings, modes: IntegrationMod
             detail = f" (missing {', '.join(state.missing_env)})"
         lines.append(f"  {name:<10} {state.mode.value.upper()}{detail}")
     lines.append(f"  database   {safe_database_target(settings.database_url)}")
-    if settings.uses_dev_app_secret:
-        lines.append("  APP_SECRET is the dev default; set your own outside local demos.")
     return lines
 
 
@@ -102,3 +118,5 @@ def log_startup_banner(service: str, settings: Settings, modes: IntegrationModes
     logger = logging.getLogger("voicekhata.startup")
     for line in startup_banner_lines(service, settings, modes):
         logger.info(line)
+    if settings.uses_dev_app_secret:
+        logger.warning(DEV_KEY_WARNING)

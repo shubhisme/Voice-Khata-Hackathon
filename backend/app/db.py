@@ -19,13 +19,21 @@ CONNECT_TIMEOUT_SECONDS = 3
 
 
 def build_engine(database_url: str, *, pooled: bool = True) -> Engine:
-    """``pooled=False`` (NullPool) suits one-shot processes such as migrations."""
+    """``pooled=False`` (NullPool) suits one-shot processes such as migrations.
+
+    ``hide_parameters``: SQL errors and engine logs never include bound values (emails,
+    password hashes, session-token hashes).
+    """
     connect_args: dict[str, Any] = {}
     if database_url.startswith("postgresql"):
         connect_args["connect_timeout"] = CONNECT_TIMEOUT_SECONDS
     if not pooled:
-        return create_engine(database_url, poolclass=NullPool, connect_args=connect_args)
-    return create_engine(database_url, pool_pre_ping=True, connect_args=connect_args)
+        return create_engine(
+            database_url, poolclass=NullPool, connect_args=connect_args, hide_parameters=True
+        )
+    return create_engine(
+        database_url, pool_pre_ping=True, connect_args=connect_args, hide_parameters=True
+    )
 
 
 @lru_cache(maxsize=1)
