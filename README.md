@@ -4,13 +4,13 @@ A text and voice-first udhaar (credit) ledger for kirana shopkeepers. The shopke
 dictates one sentence, and the entry is logged, totalled, confirmed to the customer on
 WhatsApp, and followed up with polite reminders. See [SPEC.md](SPEC.md).
 
-> **Current state: skeleton (feature 12), shop login and multi-tenancy (feature 01), the
-> ledger core (06) and seed data (11), all `partial`.** The stack boots with no keys, shows
-> per integration whether it is real or mocked, lets a shop sign up, log in and edit its
-> profile, and the two demo shops open with customers and two months of ledger history (see
-> **Customers**). The input box, the LangGraph pipeline, WhatsApp handling and reminders are
-> **not built yet**. [SPEC.md](SPEC.md) §10
-> is the honest per-feature status.
+> **Current state: skeleton (12), login and multi-tenancy (01), seed data (11), input and
+> STT (02), intent and extraction (03) and the ledger core (06), all `partial`.** The stack
+> boots with no keys, lets a shop log in, and understands udhaar, payments, undo and
+> corrections typed into one box (mock rules by default, Groq when configured), saving them
+> to the ledger. Fuzzy name matching (04), dates (05), balance queries and summaries (07),
+> WhatsApp (08), reminders (09) and credit limits (10) are **not built yet**.
+> [SPEC.md](SPEC.md) §10 is the honest per-feature status.
 
 ## Run it
 
@@ -137,10 +137,56 @@ The home screen (`/`, after you log in) is one big text box. Everything goes thr
   speech synthesis (free, off by default, remembered). It is hidden in browsers without it,
   and the voices you hear depend on what your device has installed.
 
-> **Replies are a stub for now.** Understanding the sentence (feature 03) is not built, so
-> the card echoes what it received, is labelled "Preview", and **nothing is saved**.
-> Error and mic-help messages are in the shop's language but have not been reviewed by
-> native speakers yet.
+Each saved entry shows as a card with the amount, the customer's new balance and an
+**Undo** button. When the agent needs to ask something ("Kaun se Sharma ji?"), the question is
+highlighted and the box is ready for your answer. Replies are in the shop's language; none of
+the wording has been reviewed by native speakers yet.
+
+## How it understands you
+
+Every message (typed, dictated or from the mic) runs through one LangGraph pipeline
+(`backend/app/graph/`, one node per file in `backend/app/nodes/`):
+
+```
+classify_intent ─┬─ add_udhaar / record_payment ─> extract_entries ─> resolve_customer
+                 │     ─> resolve_dates ─> credit_check ─> persist ─> notify_customer ─┐
+                 ├─ undo_last / correct_last ─> handle_undo / handle_correct ───────────┤
+                 └─ everything else ────────────────────────────────────────────────────┴─> compose_reply
+```
+
+- **Mock mode (default, no keys):** a deterministic rule parser (`app/mock/rules.py`) reads
+  the sentence. It covers every example in SPEC §5.2 in all four languages, several entries in
+  one sentence ("Sharma ji 450, Verma ji ne 200 wapas diye, Gupta ji ke 80 ka doodh" is three
+  entries), items ("2 kilo chawal") and the number words of SPEC §5.4.
+- **Real mode (`GROQ_API_KEY` + `GROQ_LLM_MODEL`):** Groq classifies and extracts with
+  structured output (prompts in `app/prompts/`). It **never computes**: every amount it reports
+  is re-read by the number parser in code and must match, and a name it reports must occur in
+  your sentence. If Groq fails twice, the rules take over for udhaar, payments and balance
+  questions; anything else gets a clear "AI unavailable" reply. **Untested with a real key.**
+- **Numbers** ("dedh sau", "ढाई हज़ार", "दीडशे", "દોઢસો", ₹, rs, 2k, Devanagari and Gujarati
+  digits) become integer paise in `app/services/numbers.py`. Balances come only from the
+  ledger's settlement code.
+- **Saving:** all entries of one sentence are saved together, or none are.
+- **Undo and correct by voice:** "Pichla entry hatao" reverses the shop's last entry; "Nahi
+  nahi, 540 tha" replaces it with 540. Both go through the append-only ledger.
+- **Clarifications:** a missing amount, an unclear direction, an amount the LLM and the
+  parser disagree on, or a name that fits two customers makes the agent ask one short
+  question and **pause**. Your next message resumes it if it is an answer ("450", "haan",
+  "pehle wale", "Station Road wale", "nahi" to cancel). Anything else drops the question and is
+  handled as a new message, and an unanswered question expires after 10 minutes. Each shop
+  has its own conversation (LangGraph `thread_id` = the shop), kept by the LangGraph Postgres
+  checkpointer (unverified; falls back to process memory if it cannot start).
+
+**Stubbed for now, each replaced by its own step:**
+- **Customer matching (04):** only an exact full name, or one name word that exactly one
+  customer has, in Roman script ("Verma ji" → Anil Verma). Names in Devanagari or Gujarati
+  script, nicknames and typos are "not found", and nothing is saved. No customer is created
+  and none is guessed.
+- **Dates (05):** "kal denge" is kept as the promise phrase; no date is computed yet.
+- **Credit check (10)** and **WhatsApp confirmation (08)** do nothing yet.
+- **Balance questions, lists and the daily summary (07), reminders (09), limits (10) and
+  adding customers (04)** are recognised and answered with "this arrives in step NN";
+  nothing is done.
 
 ## Mock mode (default)
 
@@ -157,8 +203,8 @@ integration is detected separately:
 `MOCK_MODE=true` forces all of them to mock even when keys are present.
 
 "Real" on the status page means *the keys are configured*. It does not mean the feature that
-uses them is built. Today only the mic (STT) exists, and it has not been tried with a real
-key yet. The LLM and WhatsApp features are not built in either mode.
+uses them is built. Today the mic (STT) and the understanding pipeline (LLM) use them; neither
+has been tried with a real key yet. The WhatsApp features are not built in either mode.
 
 ## Real mode
 
@@ -171,7 +217,7 @@ cp .env.example .env
 | Variable(s) | Where to get it |
 |---|---|
 | `GROQ_API_KEY` | https://console.groq.com/keys (free tier) |
-| `GROQ_LLM_MODEL`, `GROQ_STT_MODEL` | Pick current model ids from https://console.groq.com/docs/models (none are hardcoded) |
+| `GROQ_LLM_MODEL`, `GROQ_STT_MODEL` | Pick current model ids from https://console.groq.com/docs/models (none are hardcoded). The LLM needs tool use (function calling); `llama-3.3-70b-versatile` was listed as a production model with tool use on 2026-11-28 |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | https://console.twilio.com |
 | `TWILIO_WHATSAPP_FROM` | The sandbox number, e.g. `whatsapp:+14155238886` |
 | `NGROK_AUTHTOKEN` | https://dashboard.ngrok.com/get-started/your-authtoken (free) |

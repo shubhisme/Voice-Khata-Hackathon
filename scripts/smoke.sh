@@ -7,8 +7,9 @@
 # Uses its own compose project name, so `down -v` only removes the smoke test's volume,
 # never your normal dev database. It still needs host ports 8000, 3000 and 4040 free.
 #
-# STATUS: skeleton checks only. The add udhaar -> query -> payment flow is marked below
-# and will be filled in once features 06 and 07 exist. Until then this script reports PARTIAL.
+# STATUS: skeleton checks, login, and the mock-mode ledger flow through the turn pipeline
+# (feature 03: add udhaar and a payment for Verma, checked through /api/entries). The balance
+# query step is marked below for feature 07, so this script still reports PARTIAL.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -94,11 +95,35 @@ for svc in db api worker web ngrok; do
 done
 
 # ---------------------------------------------------------------------------------------
-# TODO(features 06, 07): ledger flow in mock mode. Not implemented yet. Fill in:
-#   1. log in as the seeded demo shop (login done above; customers come with feature 11)
-#   2. add udhaar:     "Sharma ji ke 450 udhaar, kal denge"
-#   3. query balance:  "Sharma ji ka kitna baaki hai"  -> expect 450
-#   4. record payment: "Sharma ji ne 300 wapas diye"   -> expect balance 150
-# ---------------------------------------------------------------------------------------
+# Ledger flow in mock mode (features 03 + 06), as the Sharma demo shop. Anil Verma is the
+# only Verma there, so the 04 stub resolver matches "Verma ji" without asking.
+step "Turn pipeline: add udhaar and a payment by text (mock rules, no keys)"
+jar="$(mktemp)"
+curl -fsS -o /dev/null -c "$jar" -H 'Content-Type: application/json' \
+  -d '{"email":"sharma@demo.voicekhata.test","password":"demo1234"}' "$WEB/api/auth/login"
+turn() {
+  curl -fsS -b "$jar" -H 'Content-Type: application/json' -d "{\"text\": \"$1\"}" "$WEB/api/turn"
+}
+udhaar="$(turn 'Verma ji ke 450 udhaar, kal denge')"
+expect_contains "$udhaar" '"status":"ok"' "udhaar turn understood"
+expect_contains "$udhaar" '"type":"entry_saved"' "udhaar turn returns a saved-entry card"
+expect_contains "$udhaar" '"amount_paise":45000' "udhaar amount is 45000 paise"
+expect_contains "$udhaar" '"/reverse"' "card carries the Undo action"
+payment="$(turn 'Verma ji ne 200 wapas diye')"
+expect_contains "$payment" '"kind":"payment"' "payment turn saved as a payment"
+expect_contains "$payment" '"amount_paise":20000' "payment amount is 20000 paise"
 
-printf '\nSMOKE PARTIAL: skeleton checks passed; ledger flow steps pending features 06/07.\n'
+step "Checking the saved entries through /api/entries"
+entries="$(curl -fsS -b "$jar" "$WEB/api/entries?limit=2")"
+expect_contains "$entries" '"raw_text":"Verma ji ne 200 wapas diye"' "payment entry stored with its raw text"
+expect_contains "$entries" '"raw_text":"Verma ji ke 450 udhaar, kal denge"' "udhaar entry stored with its raw text"
+expect_contains "$entries" '"promise_phrase":"kal denge"' "promise phrase kept (dates are step 05)"
+expect_contains "$entries" '"source":"text"' "entries record the text source"
+
+# TODO(feature 07): query balance: "Verma ji ka kitna baaki hai" -> expect the settled balance.
+# Today the pipeline classifies it and answers that queries arrive in step 07.
+query="$(turn 'Verma ji ka kitna baaki hai')"
+expect_contains "$query" '"status":"ok"' "balance question is classified (answer pending 07)"
+rm -f "$jar"
+
+printf '\nSMOKE PARTIAL: skeleton, login and the add udhaar/payment flow passed; the balance query is pending feature 07.\n'
