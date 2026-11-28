@@ -23,6 +23,9 @@ x-backend-env: &backend-env
   # Core. Dev-only defaults: the db port is not published, so these never leave the host.
   DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://voicekhata:voicekhata@db:5432/voicekhata}
   APP_SECRET: ${APP_SECRET:-dev-only-insecure-secret-change-me}
+  # Auth and seed (feature 01)
+  SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-168}
+  SEED_DEMO: ${SEED_DEMO:-true}
   # Operational
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
   WORKER_HEARTBEAT_SECONDS: ${WORKER_HEARTBEAT_SECONDS:-60}

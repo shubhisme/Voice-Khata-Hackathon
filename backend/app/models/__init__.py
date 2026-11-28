@@ -1,19 +1,35 @@
-"""ORM models. No business tables yet; feature 01 (shops/auth) and 06 (ledger) add them.
+"""ORM models. Alembic autogenerate uses ``Base.metadata``.
 
-Alembic autogenerate uses ``Base.metadata``.
+Importing this package also registers the tenancy guard (``app.tenancy``), so no code path
+can load a model without it.
 """
 
-from sqlalchemy import MetaData
-from sqlalchemy.orm import DeclarativeBase
+# Importing app.tenancy registers the ORM guard hooks on every Session.
+from app import tenancy as _tenancy  # noqa: F401
+from app.models.auth_session import AuthSession
+from app.models.base import (
+    LANGUAGE_VALUES,
+    NAMING_CONVENTION,
+    SHOP_TIMEZONE,
+    Base,
+    Language,
+    ShopScoped,
+    UTCDateTime,
+    utcnow,
+)
+from app.models.customer import Customer
+from app.models.shop import Shop
 
-NAMING_CONVENTION = {
-    "ix": "ix_%(column_0_label)s",
-    "uq": "uq_%(table_name)s_%(column_0_name)s",
-    "ck": "ck_%(table_name)s_%(constraint_name)s",
-    "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
-    "pk": "pk_%(table_name)s",
-}
-
-
-class Base(DeclarativeBase):
-    metadata = MetaData(naming_convention=NAMING_CONVENTION)
+__all__ = [
+    "LANGUAGE_VALUES",
+    "NAMING_CONVENTION",
+    "SHOP_TIMEZONE",
+    "AuthSession",
+    "Base",
+    "Customer",
+    "Language",
+    "Shop",
+    "ShopScoped",
+    "UTCDateTime",
+    "utcnow",
+]
