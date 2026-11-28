@@ -2,6 +2,7 @@
 
 A parametrized harness. Features 06 (entries) and 09 (reminders) extend it by appending an
 ``IsolationCase`` to ``CASES``; every test below then runs for the new resource too.
+Entry-specific checks (reverse, undo, correct, cross-shop customer) follow the harness.
 """
 
 from __future__ import annotations
@@ -17,8 +18,15 @@ from helpers import signup
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.models import Base, Customer
+from app.models import Base, Customer, Entry
 from app.tenancy import unscoped_session
+
+
+def _new_customer(client: TestClient, name: str = "Sharma ji") -> str:
+    response = client.post("/api/customers", json={"name": name})
+    assert response.status_code == 201, response.text
+    customer_id: str = response.json()["id"]
+    return customer_id
 
 
 @dataclass(frozen=True)
@@ -29,6 +37,8 @@ class IsolationCase:
     create_body: Callable[[], dict[str, Any]]
     # None for resources without PATCH (e.g. append-only ledger entries).
     patch_body: dict[str, Any] | None
+    # Extra body fields that need the creating shop's own data (e.g. its customer id).
+    prepare: Callable[[TestClient], dict[str, Any]] | None = None
 
     def item_path(self, resource_id: str) -> str:
         return f"{self.collection_path}/{resource_id}"
@@ -46,7 +56,19 @@ CASES: list[IsolationCase] = [
         },
         patch_body={"name": "Hijacked", "credit_limit_paise": 0, "whatsapp_number": None},
     ),
-    # Feature 06 adds entries; feature 09 adds reminders.
+    IsolationCase(
+        name="entries",
+        model=Entry,
+        collection_path="/api/entries",
+        create_body=lambda: {
+            "kind": "udhaar",
+            "amount_paise": 45000,
+            "raw_text": "Sharma ji ke 450 udhaar",
+        },
+        patch_body=None,  # append-only: no PATCH route exists
+        prepare=lambda client: {"customer_id": _new_customer(client)},
+    ),
+    # Feature 09 adds reminders.
 ]
 
 
@@ -67,10 +89,13 @@ def shops(api: Callable[[], TestClient]) -> TwoShops:
 
 
 def _create(client: TestClient, case: IsolationCase, **extra: Any) -> dict[str, Any]:
-    response = client.post(case.collection_path, json={**case.create_body(), **extra})
+    prepared = case.prepare(client) if case.prepare else {}
+    response = client.post(case.collection_path, json={**case.create_body(), **prepared, **extra})
     assert response.status_code == 201, response.text
     data: dict[str, Any] = response.json()
-    return data
+    # Resources whose create response wraps the row (entries) expose it as "entry".
+    row: dict[str, Any] = data.get("entry", data)
+    return row
 
 
 def _snapshot(
@@ -153,3 +178,81 @@ def test_same_whatsapp_number_allowed_in_two_shops_but_not_twice_in_one(
         f"/api/customers/{other['id']}", json={"whatsapp_number": body["whatsapp_number"]}
     )
     assert clash.status_code == 409
+
+
+# ------------------------------------------------------------- entries (feature 06)
+
+
+def _entry_rows(factory: sessionmaker[Session]) -> list[tuple[str, str, int, str | None]]:
+    with unscoped_session(factory) as db:
+        return [
+            (str(e.id), str(e.shop_id), e.amount_paise, e.raw_text)
+            for e in db.scalars(select(Entry).order_by(Entry.id))
+        ]
+
+
+@pytest.fixture
+def b_entry(shops: TwoShops) -> dict[str, Any]:
+    customer_id = _new_customer(shops.b, "Gupta ji")
+    response = shops.b.post(
+        "/api/entries",
+        json={"customer_id": customer_id, "kind": "udhaar", "amount_paise": 45000},
+    )
+    assert response.status_code == 201, response.text
+    entry: dict[str, Any] = response.json()["entry"]
+    return entry
+
+
+def test_a_cannot_reverse_bs_entry(
+    shops: TwoShops, b_entry: dict[str, Any], db_factory: sessionmaker[Session]
+) -> None:
+    before = _entry_rows(db_factory)
+    response = shops.a.post(f"/api/entries/{b_entry['id']}/reverse", json={})
+    assert response.status_code == 404
+    missing = shops.a.post(f"/api/entries/{uuid.uuid4()}/reverse", json={})
+    assert response.json() == missing.json()
+    assert _entry_rows(db_factory) == before
+
+
+def test_a_undo_and_correct_never_touch_b(
+    shops: TwoShops, b_entry: dict[str, Any], db_factory: sessionmaker[Session]
+) -> None:
+    before = _entry_rows(db_factory)
+    assert shops.a.post("/api/entries/undo-last", json={}).status_code == 409
+    assert shops.a.post("/api/entries/correct-last", json={"amount_paise": 100}).status_code == (
+        409
+    )
+    assert _entry_rows(db_factory) == before
+
+    # With an older entry of its own, A's undo reverses A's entry, not B's newer one.
+    mine = shops.a.post(
+        "/api/entries",
+        json={"customer_id": _new_customer(shops.a), "kind": "udhaar", "amount_paise": 100},
+    ).json()["entry"]
+    newer_b = shops.b.post(
+        "/api/entries",
+        json={"customer_id": b_entry["customer_id"], "kind": "payment", "amount_paise": 500},
+    ).json()["entry"]
+    undone = shops.a.post("/api/entries/undo-last", json={}).json()
+    assert undone["reversed_entry"]["id"] == mine["id"]
+    corrected = shops.b.post("/api/entries/correct-last", json={"amount_paise": 700}).json()
+    assert corrected["reversed_entry"]["id"] == newer_b["id"]
+    assert shops.b.get(f"/api/entries/{b_entry['id']}").json()["reversed_by_entry_id"] is None
+
+
+def test_a_cannot_create_an_entry_for_bs_customer(
+    shops: TwoShops, b_entry: dict[str, Any], db_factory: sessionmaker[Session]
+) -> None:
+    before = _entry_rows(db_factory)
+    body = {"customer_id": b_entry["customer_id"], "kind": "udhaar", "amount_paise": 100}
+    response = shops.a.post("/api/entries", json=body)
+    assert response.status_code == 404
+    assert response.json() == {"detail": "customer not found"}
+    assert _entry_rows(db_factory) == before
+
+
+def test_a_cannot_read_bs_balance_or_audit_list(shops: TwoShops, b_entry: dict[str, Any]) -> None:
+    customer_id = b_entry["customer_id"]
+    assert shops.a.get(f"/api/customers/{customer_id}/balance").status_code == 404
+    assert shops.a.get("/api/entries", params={"customer_id": customer_id}).status_code == 404
+    assert shops.b.get(f"/api/customers/{customer_id}/balance").json()["balance_paise"] == 45000

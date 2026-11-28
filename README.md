@@ -119,6 +119,16 @@ Then run `docker compose up --build` again.
    (`https://<your-ngrok-domain>/webhooks/twilio/whatsapp`).
 5. In the sandbox settings, paste it into **When a message comes in** (method `POST`).
 
+## Ledger
+
+The ledger (`entries`) is **append-only**. Nothing updates or deletes a row: the ORM refuses,
+and DB triggers abort the statement. Undo and correction add a `reversal` row (plus a linked
+replacement for a correction), so originals and their raw text stay in the audit trail.
+Balances are computed only in code by `app/services/settlement.py`: payments settle the
+**oldest udhaar first**, overpayment becomes customer credit that later udhaar use up, and
+all money is integer paise. The contract for other features (fields, order key, service
+functions, HTTP routes) is in [`docs/contracts/ledger.md`](docs/contracts/ledger.md).
+
 ## Development (without Docker)
 
 ```bash
@@ -141,7 +151,8 @@ API_INTERNAL_URL=http://localhost:8000 npm run dev
 
 `scripts/smoke.sh` boots the stack in a separate compose project, checks health, status and
 the web app, then tears it down. For now it reports `PARTIAL`: the add udhaar → query →
-payment steps are placeholders until features 06 and 07 exist.
+payment steps are placeholders until features 06 and 07 exist. (The structured ledger API
+from 06 core exists now; the smoke steps are not wired to it yet.)
 
 ## Repo layout
 

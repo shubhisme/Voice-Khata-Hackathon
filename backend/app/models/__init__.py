@@ -18,18 +18,36 @@ from app.models.base import (
     utcnow,
 )
 from app.models.customer import Customer
+
+# Importing app.models.entry also registers the append-only guard on every Session.
+from app.models.entry import (
+    ENTRY_ORDER,
+    ENTRY_ORDER_DESC,
+    AppendOnlyError,
+    Entry,
+    EntryKind,
+    EntrySource,
+    entry_order_key,
+)
 from app.models.shop import Shop
 
 __all__ = [
+    "ENTRY_ORDER",
+    "ENTRY_ORDER_DESC",
     "LANGUAGE_VALUES",
     "NAMING_CONVENTION",
     "SHOP_TIMEZONE",
+    "AppendOnlyError",
     "AuthSession",
     "Base",
     "Customer",
+    "Entry",
+    "EntryKind",
+    "EntrySource",
     "Language",
     "Shop",
     "ShopScoped",
     "UTCDateTime",
+    "entry_order_key",
     "utcnow",
 ]

@@ -17,7 +17,7 @@
 | 5 | 03 Intent and extraction | not started | | B | Dev B | none |
 | 6 | 04 Customer resolution | not started | | B | Dev B | 03 (clarification checkpoint), 11 (the two seeded Sharmas) |
 | 7 | 05 Date resolution | not started | | B | Dev B | none (pure Python) |
-| 8 | 06 Ledger, payments, undo | not started | | A | Dev A | none for the core; 03 for spoken undo/correct |
+| 8 | 06 Ledger, payments, undo | partial: core in review ([contract](contracts/ledger.md)) | `feat/06-ledger-core` (PR pending) | A | Dev A | none for the core; 03 for spoken undo/correct |
 | 9 | 07 Queries and summary | not started | | A | Dev A | 06, 03 |
 | 10 | 08 WhatsApp confirmation | not started | | C | Dev C | 06, 03 |
 | 11 | 09 Reminders and UPI link | not started | | C | Dev C | 05, 06, 08 |
@@ -95,7 +95,7 @@ Tick an item in the PR that resolves it.
 - [ ] **B1 — Compose has never been run.** It's the scoring gate: if it doesn't start, the submission scores zero. Needed: a teammate with Docker runs `docker compose up --build` from a clean clone, then `scripts/smoke.sh`, and reports the output in a PR. A GitHub Actions job doing the same on each push would keep it covered. Owner: ?
 - [ ] **B2 — Postgres has never been tested.** Backend tests run on SQLite; migrations 0001–0002 were checked offline against Postgres DDL. B1 covers this. A CI Postgres service for `pytest` would keep it covered.
 - [ ] **B3 — Graph contract (03) not defined.** It blocks wiring 02, 04, 05, 06 and 10 into the pipeline.
-- [ ] **B4 — Entries contract (06) not defined.** It blocks 07, 08, 09, 10 and the history part of 11.
+- [x] **B4 — Entries contract (06) defined** in [`docs/contracts/ledger.md`](contracts/ledger.md) (PR pending merge). It blocks 07, 08, 09, 10 and the history part of 11 until merged.
 - [ ] **B5 — Message sender contract (08) not defined.** It blocks 09 and 13.
 - [ ] **B6 — Real-mode accounts.** Someone needs a Groq key (and must check the current model IDs), a Twilio WhatsApp sandbox and an ngrok token. Without them, 02, 03, 08, 09 and 13 can only be `mock-only`. Who holds them: ?
 - [ ] **B7 — Native-speaker review.** Feature 13 requires a review note for Hindi, Marathi and Gujarati, and the golden utterances in §5.2 should be checked too. Who reviews each language: ?
@@ -106,7 +106,7 @@ These belong to later features. The PR for that feature must close them.
 
 | Gap | From | Closed by |
 |---|---|---|
-| Entries isolation test: add a row to the harness in `backend/tests/test_isolation.py` | 01 | 06 |
+| ~~Entries isolation test: add a row to the harness in `backend/tests/test_isolation.py`~~ closed: `entries` case plus reverse/undo/correct/create tests | 01 | 06 (core) |
 | Reminders isolation test: add a row to the same harness | 01 | 09 |
 | Twilio webhook tenant matching (only `find_customers_by_whatsapp_number` in `app/services/customer_lookup.py` exists) | 01 | 08 |
 | Audio upload route must be added to `NON_JSON_ALLOWED` in `app/api/csrf.py`, or it gets 415 | 01 | 02 |
