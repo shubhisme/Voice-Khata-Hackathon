@@ -1,0 +1,88 @@
+// Thin same-origin JSON client. The web server proxies /api/* to the backend; the session
+// cookie is HttpOnly and travels automatically. No business logic here.
+
+export type Language = "hinglish" | "hindi" | "marathi" | "gujarati";
+
+export const LANGUAGES: ReadonlyArray<{ value: Language; label: string }> = [
+  { value: "hinglish", label: "Hinglish (Roman script)" },
+  { value: "hindi", label: "हिन्दी · Hindi" },
+  { value: "marathi", label: "मराठी · Marathi" },
+  { value: "gujarati", label: "ગુજરાતી · Gujarati" },
+];
+
+/** Shape of the backend ShopOut (backend/app/api/schemas.py). */
+export interface Shop {
+  id: string;
+  email: string;
+  name: string;
+  owner_name: string;
+  preferred_language: Language;
+  upi_id: string | null;
+  default_credit_limit_paise: number;
+  timezone: string;
+  created_at: string;
+}
+
+export type ApiResult<T> =
+  | { ok: true; status: number; data: T }
+  | { ok: false; status: number; error: string };
+
+interface ValidationItem {
+  loc?: unknown[];
+  msg?: string;
+}
+
+function errorText(status: number, body: unknown): string {
+  const detail = (body as { detail?: unknown } | null)?.detail;
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    // FastAPI 422: [{loc: ["body", "field"], msg: "..."}]
+    return (detail as ValidationItem[])
+      .map((item) => {
+        const field = item.loc?.filter((part) => part !== "body").join(".");
+        const msg = (item.msg ?? "invalid").replace(/^Value error, /, "");
+        return field ? `${field}: ${msg}` : msg;
+      })
+      .join("; ");
+  }
+  return `Request failed (${status})`;
+}
+
+export async function api<T>(
+  path: string,
+  options: { method?: "GET" | "POST" | "PATCH"; body?: unknown; signal?: AbortSignal } = {},
+): Promise<ApiResult<T>> {
+  const method = options.method ?? "GET";
+  const init: RequestInit = {
+    method,
+    cache: "no-store",
+    credentials: "same-origin",
+    signal: options.signal,
+    headers: { Accept: "application/json" },
+  };
+  if (method !== "GET") {
+    // The backend rejects state-changing requests that are not JSON (CSRF defence).
+    init.headers = { ...init.headers, "Content-Type": "application/json" };
+    init.body = JSON.stringify(options.body ?? {});
+  }
+  let response: Response;
+  try {
+    response = await fetch(path, init);
+  } catch (reason) {
+    if (options.signal?.aborted) throw reason;
+    return { ok: false, status: 0, error: "Could not reach the server." };
+  }
+  const text = await response.text();
+  let body: unknown = null;
+  if (text) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = null;
+    }
+  }
+  if (!response.ok) {
+    return { ok: false, status: response.status, error: errorText(response.status, body) };
+  }
+  return { ok: true, status: response.status, data: body as T };
+}

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { AuthProvider } from "@/components/AuthProvider";
+import { HeaderNav } from "@/components/HeaderNav";
 import { MockBanner } from "@/components/MockBanner";
 import { StatusProvider } from "@/components/StatusProvider";
 
@@ -17,16 +19,16 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en">
       <body>
         <StatusProvider>
-          <MockBanner />
-          <header className="site-header">
-            <Link href="/" className="brand">
-              Voice Khata
-            </Link>
-            <nav>
-              <Link href="/status">Status</Link>
-            </nav>
-          </header>
-          <main className="container">{children}</main>
+          <AuthProvider>
+            <MockBanner />
+            <header className="site-header">
+              <Link href="/" className="brand">
+                Voice Khata
+              </Link>
+              <HeaderNav />
+            </header>
+            <main className="container">{children}</main>
+          </AuthProvider>
         </StatusProvider>
       </body>
     </html>
