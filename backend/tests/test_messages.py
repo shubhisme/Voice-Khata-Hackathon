@@ -26,6 +26,41 @@ CODES = [
     messages.MIC_PERMISSION_DENIED,
     messages.MIC_UNSUPPORTED,
     messages.NETWORK_ERROR,
+    # Turn replies (feature 03)
+    messages.SAVED_UDHAAR,
+    messages.SAVED_PAYMENT,
+    messages.BALANCE_DUE,
+    messages.BALANCE_ADVANCE,
+    messages.BALANCE_CLEAR,
+    messages.PROMISE_NOTED,
+    messages.ASK_AMOUNT,
+    messages.ASK_AMOUNT_CONFIRM,
+    messages.ASK_DIRECTION,
+    messages.ASK_CUSTOMER,
+    messages.ASK_CORRECT_AMOUNT,
+    messages.CUSTOMER_NOT_FOUND,
+    messages.NO_CUSTOMER,
+    messages.NOT_YET,
+    messages.UNKNOWN_REPLY,
+    messages.AI_UNAVAILABLE,
+    messages.UNDONE,
+    messages.CORRECTED,
+    messages.NOTHING_TO_UNDO,
+    messages.CORRECT_SAME,
+    messages.INVALID_AMOUNT,
+    messages.CANCELLED,
+    messages.NO_PENDING,
+    messages.SAVE_FAILED,
+    messages.QUESTION_DROPPED,
+    messages.QUESTION_EXPIRED,
+    messages.KIND_UDHAAR,
+    messages.KIND_PAYMENT,
+    messages.INTENT_QUERY_BALANCE,
+    messages.INTENT_QUERY_LIST,
+    messages.INTENT_DAILY_SUMMARY,
+    messages.INTENT_SEND_REMINDER,
+    messages.INTENT_SET_LIMIT,
+    messages.INTENT_ADD_CUSTOMER,
 ]
 DEVANAGARI = re.compile(r"[ऀ-ॿ]")
 GUJARATI = re.compile(r"[઀-૿]")
@@ -50,6 +85,14 @@ def test_scripts_follow_the_language(code: str) -> None:
     assert GUJARATI.search(entry[Language.GUJARATI])
     assert not DEVANAGARI.search(entry[Language.HINGLISH])
     assert not GUJARATI.search(entry[Language.HINGLISH])
+
+
+def test_turn_templates_use_only_their_documented_fields() -> None:
+    fields = {"name": "N", "amount": "A", "balance": "B", "phrase": "P", "options": "O"}
+    fields |= {"names": "N", "action": "X", "step": "07", "kind": "K", "old": "O", "new": "W"}
+    for code in CODES:
+        for language in Language:
+            assert messages.message(code, language, text="t", **fields)
 
 
 def test_user_text_with_braces_cannot_break_formatting() -> None:

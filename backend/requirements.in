@@ -8,3 +8,10 @@ psycopg[binary]
 alembic
 httpx
 argon2-cffi
+# Feature 03: the turn graph. Pinned exactly here as well (fast-moving APIs; checked against
+# the installed source, see FEATURES/03-intent-and-extraction.md Deviations).
+langgraph==1.2.24
+langchain-core==1.8.5
+langchain-groq==1.2.1
+langgraph-checkpoint-postgres==3.2.1
+psycopg-pool==3.3.3
