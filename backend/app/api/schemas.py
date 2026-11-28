@@ -4,13 +4,14 @@ client-sent ``shop_id`` (or ``timezone``) has no effect."""
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
-from typing import Annotated
+from datetime import date, datetime
+from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
-from app.models import Customer, Language, Shop
+from app.models import Customer, EntryKind, EntrySource, Language, Shop
 from app.security import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
+from app.services.ledger import MAX_ENTRY_PAISE, MAX_ITEMS, LedgerAction, LineItem
 from app.validation import (
     MAX_EMAIL_LENGTH,
     clean_name,
@@ -123,3 +124,86 @@ class CustomerOut(BaseModel):
             credit_limit_paise=customer.credit_limit_paise,
             created_at=customer.created_at,
         )
+
+
+# --------------------------------------------------------------------------- ledger
+
+EntryPaise = Annotated[int, Field(strict=True, gt=0, le=MAX_ENTRY_PAISE)]
+
+
+class EntryCreateIn(RequestModel):
+    """Structured create. ``source`` is always ``api``; reversals are not creatable here."""
+
+    customer_id: uuid.UUID
+    kind: Literal["udhaar", "payment"]
+    amount_paise: EntryPaise
+    items: Annotated[list[LineItem], Field(max_length=MAX_ITEMS)] | None = None
+    promise_date: date | None = None
+    promise_phrase: Annotated[str, Field(max_length=200)] | None = None
+    raw_text: Annotated[str, Field(max_length=2000)] | None = None
+    note: Annotated[str, Field(max_length=500)] | None = None
+
+
+class CorrectLastIn(RequestModel):
+    amount_paise: EntryPaise
+
+
+class EntryOut(BaseModel):
+    id: uuid.UUID
+    customer_id: uuid.UUID
+    kind: EntryKind
+    amount_paise: int  # always > 0
+    # Signed effect on the balance: + udhaar, - payment, a reversal the opposite of its target.
+    effect_paise: int
+    reverses_entry_id: uuid.UUID | None
+    replaces_entry_id: uuid.UUID | None
+    reversed_by_entry_id: uuid.UUID | None
+    raw_text: str | None
+    items: list[dict[str, Any]] | None
+    promise_date: date | None
+    promise_phrase: str | None
+    note: str | None
+    source: EntrySource
+    turn_id: uuid.UUID | None
+    seq_in_turn: int
+    created_at: datetime
+
+
+class AllocationOut(BaseModel):
+    payment_entry_id: uuid.UUID
+    udhaar_entry_id: uuid.UUID
+    amount_paise: int
+
+
+class OpenUdhaarOut(BaseModel):
+    entry_id: uuid.UUID
+    amount_paise: int
+    paid_paise: int
+    remaining_paise: int
+    created_at: datetime
+    promise_date: date | None
+
+
+class BalanceOut(BaseModel):
+    customer_id: uuid.UUID
+    # Positive: the customer owes. Negative: the customer has an advance (= -credit_paise).
+    balance_paise: int
+    outstanding_paise: int
+    credit_paise: int
+    open_udhaar: list[OpenUdhaarOut]  # oldest first
+    settled_udhaar_ids: list[uuid.UUID]
+    last_entries: list[EntryOut]  # newest first, at most 5
+
+
+class EntryCreatedOut(BaseModel):
+    entry: EntryOut
+    # How this entry was settled: what a payment paid off, or the credit an udhaar used.
+    allocations: list[AllocationOut]
+    balance: BalanceOut
+
+
+class LedgerActionOut(BaseModel):
+    action: LedgerAction
+    created: list[EntryOut]
+    reversed_entry: EntryOut | None
+    balance: BalanceOut

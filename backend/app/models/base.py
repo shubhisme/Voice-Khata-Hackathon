@@ -38,17 +38,21 @@ class Language(StrEnum):
 LANGUAGE_VALUES = tuple(member.value for member in Language)
 
 
-def language_type(constraint_name: str) -> sa.Enum:
-    """Non-native enum (VARCHAR + CHECK), portable to SQLite and Postgres."""
+def str_enum_type(enum_cls: type[StrEnum], constraint_name: str, *, length: int = 16) -> sa.Enum:
+    """Non-native enum (VARCHAR + CHECK on the values), portable to SQLite and Postgres."""
     return sa.Enum(
-        Language,
+        enum_cls,
         native_enum=False,
         create_constraint=True,
-        length=16,
+        length=length,
         name=constraint_name,
         values_callable=lambda enum: [member.value for member in enum],
         validate_strings=True,
     )
+
+
+def language_type(constraint_name: str) -> sa.Enum:
+    return str_enum_type(Language, constraint_name)
 
 
 def utcnow() -> datetime:

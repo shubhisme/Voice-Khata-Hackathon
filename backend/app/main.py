@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import auth, customers, health, shop, status
+from app.api import auth, customers, entries, health, shop, status
 from app.api.csrf import require_json_for_writes
 from app.config import get_settings
 from app.log import configure_logging, log_startup_banner
@@ -49,6 +49,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router)
     app.include_router(shop.router)
     app.include_router(customers.router)
+    app.include_router(entries.router)
     return app
 
 

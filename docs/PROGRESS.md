@@ -63,7 +63,7 @@ Tick an item in the PR that resolves it.
 
 | Gap | From | Closed by |
 |---|---|---|
-| Entries isolation test: add a row to the harness in `backend/tests/test_isolation.py` | 01 | 06 |
+| ~~Entries isolation test: add a row to the harness in `backend/tests/test_isolation.py`~~ closed: `entries` case plus reverse/undo/correct/create tests | 01 | 06 (core) |
 | Reminders isolation test: add a row to the same harness | 01 | 09 |
 | Twilio webhook tenant matching (only `find_customers_by_whatsapp_number` in `app/services/customer_lookup.py` exists) | 01 | 08 |
 | Audio upload route must be added to `NON_JSON_ALLOWED` in `app/api/csrf.py`, or it gets 415 | 01 | 02 |

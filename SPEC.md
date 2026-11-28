@@ -120,7 +120,7 @@ Mock mode behavior: canned/ rule-based extraction, simulated WhatsApp inbox insi
 | 03 | Intent and multi-entry extraction | not started | Groq LLM | |
 | 04 | Fuzzy customer resolution | not started | n/a | |
 | 05 | Date resolution | not started | n/a | |
-| 06 | Ledger, payments, undo | not started | n/a | |
+| 06 | Ledger, payments, undo | partial | n/a | Built (06 core): append-only `entries` table (migration 0003); ORM guard that refuses UPDATE/DELETE, including bulk and Core forms, in every session; DB triggers that abort UPDATE/DELETE (SQLite and Postgres, plus TRUNCATE on Postgres); deterministic oldest-first settlement in integer paise, with overpayment kept as customer credit and applied FIFO to later udhaar; services to record udhaar/payment, reverse an entry, undo last and correct last (reversal + linked replacement; originals stay in the audit trail); JSON APIs (`/api/entries`, reverse, undo-last, correct-last, `/api/customers/{id}/balance`), with no PATCH/PUT/DELETE; per-entry sanity bound ₹10,00,000; entries row in the isolation harness plus cross-shop reverse/undo/correct/create tests; contract doc `docs/contracts/ledger.md`. Not yet: utterance-driven undo/correct ("Pichla entry hatao", "Nahi nahi, 540 tha"; needs 03), the correction WhatsApp message after an undo (08), the Undo button UI (02/03). Postgres triggers unverified (checked as offline `--sql` output only); tested on SQLite only; compose not run locally. |
 | 07 | Queries and daily summary | not started | browser TTS (optional) | |
 | 08 | WhatsApp confirmation and replies | not started | Twilio sandbox | |
 | 09 | Reminders and UPI link | not started | Twilio sandbox | |

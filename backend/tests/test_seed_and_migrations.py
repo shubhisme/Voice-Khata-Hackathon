@@ -110,36 +110,97 @@ def _version(url: str) -> str | None:
     return version
 
 
-def test_alembic_upgrade_and_downgrade_0001_0002(tmp_path: Path) -> None:
+def _tables(url: str) -> set[str]:
+    engine = create_engine(url)
+    names = set(inspect(engine).get_table_names())
+    engine.dispose()
+    return names
+
+
+def _sqlite_triggers(url: str) -> set[str]:
+    engine = create_engine(url)
+    with engine.connect() as conn:
+        rows = conn.execute(text("SELECT name FROM sqlite_master WHERE type = 'trigger'"))
+        names = {row[0] for row in rows}
+    engine.dispose()
+    return names
+
+
+def test_alembic_upgrade_and_downgrade_whole_chain(tmp_path: Path) -> None:
     url = f"sqlite:///{tmp_path / 'migrate.db'}"
     cfg = _alembic_config(url)
 
     command.upgrade(cfg, "0001")
     assert _version(url) == "0001"
-    engine = create_engine(url)
-    assert set(inspect(engine).get_table_names()) == {"alembic_version"}
+    assert _tables(url) == {"alembic_version"}
 
     command.upgrade(cfg, "head")
     command.upgrade(cfg, "head")  # re-running is a no-op
-    assert _version(url) == "0002"
-    assert set(inspect(engine).get_table_names()) == {
-        "alembic_version",
-        "shops",
-        "sessions",
-        "customers",
-    }
+    assert _version(url) == "0003"
+    assert _tables(url) == {"alembic_version", "shops", "sessions", "customers", "entries"}
 
     command.downgrade(cfg, "0001")
     assert _version(url) == "0001"
-    assert set(inspect(engine).get_table_names()) == {"alembic_version"}
+    assert _tables(url) == {"alembic_version"}
 
     command.upgrade(cfg, "head")  # and back up again cleanly
+    assert _version(url) == "0003"
+
+
+def test_alembic_0002_to_0003_adds_and_removes_entries_and_triggers(tmp_path: Path) -> None:
+    url = f"sqlite:///{tmp_path / 'entries.db'}"
+    cfg = _alembic_config(url)
+    command.upgrade(cfg, "0002")
+    assert "entries" not in _tables(url)
+    assert _sqlite_triggers(url) == set()
+
+    command.upgrade(cfg, "0003")
+    assert "entries" in _tables(url)
+    assert _sqlite_triggers(url) == {"entries_no_update", "entries_no_delete"}
+
+    command.downgrade(cfg, "0002")
     assert _version(url) == "0002"
-    engine.dispose()
+    assert "entries" not in _tables(url)
+    assert _sqlite_triggers(url) == set()
+    assert {"shops", "sessions", "customers"} <= _tables(url)  # 0002's tables untouched
+
+    command.upgrade(cfg, "0003")
+    assert _sqlite_triggers(url) == {"entries_no_update", "entries_no_delete"}
+
+
+def test_alembic_has_exactly_one_head() -> None:
+    from alembic.script import ScriptDirectory
+
+    heads = ScriptDirectory.from_config(_alembic_config("sqlite://")).get_heads()
+    assert heads == ["0003"]
+
+
+def test_postgres_offline_sql_creates_and_drops_the_triggers(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Postgres cannot run here; check the DDL that ``alembic upgrade --sql`` emits."""
+    cfg = _alembic_config("postgresql+psycopg://u:p@localhost/x")
+    command.upgrade(cfg, "0002:0003", sql=True)
+    up = capsys.readouterr().out
+    assert "CREATE FUNCTION entries_append_only() RETURNS trigger LANGUAGE plpgsql" in up
+    for trigger, event in (
+        ("entries_no_update", "BEFORE UPDATE ON entries FOR EACH ROW"),
+        ("entries_no_delete", "BEFORE DELETE ON entries FOR EACH ROW"),
+        ("entries_no_truncate", "BEFORE TRUNCATE ON entries FOR EACH STATEMENT"),
+    ):
+        assert f"CREATE TRIGGER {trigger} {event} EXECUTE FUNCTION entries_append_only()" in up
+    assert "%" not in up.split("CREATE FUNCTION", 1)[1].split("$$;", 1)[0]
+
+    command.downgrade(cfg, "0003:0002", sql=True)
+    down = capsys.readouterr().out
+    for trigger in ("entries_no_truncate", "entries_no_delete", "entries_no_update"):
+        assert f"DROP TRIGGER IF EXISTS {trigger} ON entries;" in down
+    assert "DROP FUNCTION IF EXISTS entries_append_only();" in down
+    assert "DROP TABLE entries;" in down
 
 
 def test_migrations_match_the_models(tmp_path: Path) -> None:
-    """Autogenerate finds nothing to change: migration 0002 and the ORM models agree."""
+    """Autogenerate finds nothing to change: the migrations and the ORM models agree."""
     url = f"sqlite:///{tmp_path / 'diff.db'}"
     command.upgrade(_alembic_config(url), "head")
     engine = create_engine(url)
