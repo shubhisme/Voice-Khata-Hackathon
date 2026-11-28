@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import auth, customers, entries, health, shop, status
+from app.api import auth, customers, entries, health, shop, status, turn
 from app.api.csrf import require_json_for_writes
 from app.config import get_settings
 from app.log import configure_logging, log_startup_banner
@@ -44,12 +44,14 @@ def create_app() -> FastAPI:
         openapi_url=None,
     )
     app.middleware("http")(require_json_for_writes)
+    app.add_exception_handler(turn.TurnApiError, turn.turn_error_handler)
     app.include_router(health.router)
     app.include_router(status.router)
     app.include_router(auth.router)
     app.include_router(shop.router)
     app.include_router(customers.router)
     app.include_router(entries.router)
+    app.include_router(turn.router)
     return app
 
 

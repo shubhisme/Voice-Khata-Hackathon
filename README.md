@@ -117,6 +117,31 @@ unauthenticated routes.
 | `web` | Next.js UI. Proxies `/api/*` to `api` at request time (`API_INTERNAL_URL`) |
 | `ngrok` | Tunnel to `api:8000`. With no `NGROK_AUTHTOKEN` it logs one line and idles |
 
+## Talking to it
+
+The home screen (`/`, after you log in) is one big text box. Everything goes through it.
+
+- **Typing.** Type a sentence in Hinglish, Hindi, Marathi or Gujarati and press **Enter**
+  (**Shift+Enter** adds a new line). The reply appears as a large card and the box clears.
+  The text is sent exactly as typed, so Devanagari and Gujarati script are never changed.
+  Up to 500 characters at a time.
+- **Dictation.** It is a plain text field, so a dictation tool such as Wispr Flow (or your
+  phone's keyboard microphone) types straight into it. No setup, no integration.
+- **The mic button.** Records up to 30 seconds in the browser, sends it to the server, which
+  turns it into text with Groq and then handles it like typed text. It needs `GROQ_API_KEY`
+  **and** `GROQ_STT_MODEL`; without them the button is disabled and says why. It never
+  invents a transcript. For Marathi and Gujarati shops you can also set `INDIC_STT_URL`
+  (see [`docs/contracts/turn.md`](docs/contracts/turn.md) for the small API it must offer);
+  if it fails, Groq is used. The browser asks for microphone permission the first time.
+- **Read aloud.** Tick "Read replies aloud" to have replies spoken by your browser's own
+  speech synthesis (free, off by default, remembered). It is hidden in browsers without it,
+  and the voices you hear depend on what your device has installed.
+
+> **Replies are a stub for now.** Understanding the sentence (feature 03) is not built, so
+> the card echoes what it received, is labelled "Preview", and **nothing is saved**.
+> Error and mic-help messages are in the shop's language but have not been reviewed by
+> native speakers yet.
+
 ## Mock mode (default)
 
 With no keys, every integration is mock and the web app shows a **MOCK** banner. Each
@@ -132,7 +157,8 @@ integration is detected separately:
 `MOCK_MODE=true` forces all of them to mock even when keys are present.
 
 "Real" on the status page means *the keys are configured*. It does not mean the feature that
-uses them is built. Today none of the LLM, STT or WhatsApp features exist in either mode.
+uses them is built. Today only the mic (STT) exists, and it has not been tried with a real
+key yet. The LLM and WhatsApp features are not built in either mode.
 
 ## Real mode
 
@@ -149,7 +175,7 @@ cp .env.example .env
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | https://console.twilio.com |
 | `TWILIO_WHATSAPP_FROM` | The sandbox number, e.g. `whatsapp:+14155238886` |
 | `NGROK_AUTHTOKEN` | https://dashboard.ngrok.com/get-started/your-authtoken (free) |
-| `INDIC_STT_URL` | Optional self-hosted Indic Conformer endpoint |
+| `INDIC_STT_URL` | Optional self-hosted Indic STT endpoint for Marathi and Gujarati (our own small API: [`docs/contracts/turn.md`](docs/contracts/turn.md)). Unverified: nothing to test it against yet |
 | `PUBLIC_BASE_URL` | Optional; defaults to the ngrok URL, else `http://localhost:8000` |
 
 Then run `docker compose up --build` again.

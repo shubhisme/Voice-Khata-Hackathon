@@ -1,0 +1,32 @@
+{
+  "text_empty": {
+    "hinglish": "Kuch likhiye ya boliye, phir bhejiye.",
+    "hindi": "कुछ लिखिए या बोलिए, फिर भेजिए।",
+    "marathi": "काहीतरी लिहा किंवा बोला, मग पाठवा.",
+    "gujarati": "કંઈક લખો અથવા બોલો, પછી મોકલો."
+  },
+  "mic_disabled": {
+    "hinglish": "Mic ke liye Groq key chahiye. Abhi type karke bhejiye.",
+    "hindi": "माइक के लिए Groq key चाहिए। अभी टाइप करके भेजिए।",
+    "marathi": "माइकसाठी Groq key लागते. सध्या टाइप करून पाठवा.",
+    "gujarati": "માઇક માટે Groq key જોઈએ. હમણાં ટાઇપ કરીને મોકલો."
+  },
+  "mic_permission_denied": {
+    "hinglish": "Mic ki ijazat nahi mili. Browser settings mein mic allow kijiye, ya type kar dijiye.",
+    "hindi": "माइक की अनुमति नहीं मिली। ब्राउज़र सेटिंग में माइक की अनुमति दीजिए, या टाइप कर दीजिए।",
+    "marathi": "माइकची परवानगी मिळाली नाही. ब्राउझर सेटिंगमध्ये माइकला परवानगी द्या, किंवा टाइप करा.",
+    "gujarati": "માઇકની પરવાનગી મળી નથી. બ્રાઉઝર સેટિંગમાં માઇકને પરવાનગી આપો, અથવા ટાઇપ કરો."
+  },
+  "mic_unsupported": {
+    "hinglish": "Is browser mein recording nahi chalti. Type karke bhej dijiye.",
+    "hindi": "इस ब्राउज़र में रिकॉर्डिंग नहीं चलती। टाइप करके भेज दीजिए।",
+    "marathi": "या ब्राउझरमध्ये रेकॉर्डिंग चालत नाही. टाइप करून पाठवा.",
+    "gujarati": "આ બ્રાઉઝરમાં રેકોર્ડિંગ ચાલતું નથી. ટાઇપ કરીને મોકલો."
+  },
+  "network_error": {
+    "hinglish": "Server se judna nahi ho paya. Internet dekhiye aur dobara bhejiye. Aapka likha hua yahin hai.",
+    "hindi": "सर्वर से जुड़ नहीं पाया। इंटरनेट देखिए और दोबारा भेजिए। आपका लिखा हुआ यहीं है।",
+    "marathi": "सर्व्हरशी जोडता आले नाही. इंटरनेट तपासा आणि पुन्हा पाठवा. तुम्ही लिहिलेले इथेच आहे.",
+    "gujarati": "સર્વર સાથે જોડાઈ શકાયું નહીં. ઇન્ટરનેટ તપાસો અને ફરી મોકલો. તમે લખેલું અહીં જ છે."
+  }
+}

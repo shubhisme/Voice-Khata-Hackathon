@@ -6,8 +6,19 @@ with a JSON body needs a CORS preflight that this API never grants. Anything els
 
 Applies by path prefix, so every future ``/api`` route is covered automatically. Routes
 outside ``/api`` (the Twilio webhook, feature 08, which posts form data) are not affected.
-A future ``/api`` route that must accept another type (e.g. audio upload, feature 02)
-has to be added to ``NON_JSON_ALLOWED`` with its own CSRF reasoning.
+A future ``/api`` route that must accept another type has to be added to
+``NON_JSON_ALLOWED`` with its own CSRF reasoning.
+
+``POST /api/turn/audio`` (feature 02, the mic) is the one exception today: its body is raw
+audio. It is exempt from the JSON rule here and instead requires a custom header,
+``X-VK-Request: 1``, which the route checks itself (after authentication, so an anonymous
+caller still gets 401). Why that is enough:
+- A cross-site HTML form cannot set a custom header, and its content type is limited to
+  form, multipart or text, none of which the route accepts (only ``audio/*``).
+- A cross-site ``fetch`` that sets ``X-VK-Request`` or an ``audio/*`` type triggers a CORS
+  preflight, and this API never answers one (no CORS middleware).
+- The session cookie is already ``SameSite=Lax``, so it is not sent on cross-site POSTs.
+The browser only talks to the web origin, which proxies ``/api/*`` (same origin).
 """
 
 from __future__ import annotations
@@ -18,7 +29,8 @@ from fastapi import Request, Response
 from fastapi.responses import JSONResponse
 
 STATE_CHANGING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
-NON_JSON_ALLOWED: frozenset[str] = frozenset()
+# Exact paths exempt from the JSON-only rule. Each needs its own CSRF defence (see above).
+NON_JSON_ALLOWED: frozenset[str] = frozenset({"/api/turn/audio"})
 
 
 def is_json_content_type(value: str | None) -> bool:

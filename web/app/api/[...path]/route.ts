@@ -8,6 +8,8 @@ import type { NextRequest } from "next/server";
 // without rebuilding. Default matches the compose service name.
 const DEFAULT_API_INTERNAL_URL = "http://api:8000";
 const UPSTREAM_TIMEOUT_MS = 15_000;
+// The mic route waits for speech-to-text, which has its own 15 s timeout plus one retry.
+const AUDIO_UPSTREAM_TIMEOUT_MS = 45_000;
 
 // Hop-by-hop and length/encoding headers must not be forwarded verbatim.
 const STRIPPED_REQUEST_HEADERS = new Set([
@@ -54,7 +56,9 @@ async function proxy(
     headers,
     redirect: "manual",
     cache: "no-store",
-    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    signal: AbortSignal.timeout(
+      path.join("/") === "turn/audio" ? AUDIO_UPSTREAM_TIMEOUT_MS : UPSTREAM_TIMEOUT_MS,
+    ),
   };
   if (hasBody) {
     init.body = request.body;

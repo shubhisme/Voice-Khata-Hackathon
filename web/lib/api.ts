@@ -45,7 +45,8 @@ export interface CustomerSummary {
 
 export type ApiResult<T> =
   | { ok: true; status: number; data: T }
-  | { ok: false; status: number; error: string };
+  // `code` is the backend's `error_code` when it sent one (feature 02 routes), else undefined.
+  | { ok: false; status: number; error: string; code?: string };
 
 interface ValidationItem {
   loc?: unknown[];
@@ -53,6 +54,9 @@ interface ValidationItem {
 }
 
 function errorText(status: number, body: unknown): string {
+  // Feature 02 routes answer { error_code, message } with `message` in the shop's language.
+  const message = (body as { message?: unknown } | null)?.message;
+  if (typeof message === "string") return message;
   const detail = (body as { detail?: unknown } | null)?.detail;
   if (typeof detail === "string") return detail;
   if (Array.isArray(detail)) {
@@ -70,7 +74,13 @@ function errorText(status: number, body: unknown): string {
 
 export async function api<T>(
   path: string,
-  options: { method?: "GET" | "POST" | "PATCH"; body?: unknown; signal?: AbortSignal } = {},
+  options: {
+    method?: "GET" | "POST" | "PATCH";
+    body?: unknown;
+    signal?: AbortSignal;
+    // A non-JSON body (the mic recording). The content type is the recorder's own.
+    raw?: { body: Blob; contentType: string; headers?: Record<string, string> };
+  } = {},
 ): Promise<ApiResult<T>> {
   const method = options.method ?? "GET";
   const init: RequestInit = {
@@ -80,7 +90,14 @@ export async function api<T>(
     signal: options.signal,
     headers: { Accept: "application/json" },
   };
-  if (method !== "GET") {
+  if (options.raw) {
+    init.headers = {
+      ...init.headers,
+      ...options.raw.headers,
+      "Content-Type": options.raw.contentType,
+    };
+    init.body = options.raw.body;
+  } else if (method !== "GET") {
     // The backend rejects state-changing requests that are not JSON (CSRF defence).
     init.headers = { ...init.headers, "Content-Type": "application/json" };
     init.body = JSON.stringify(options.body ?? {});
@@ -102,7 +119,13 @@ export async function api<T>(
     }
   }
   if (!response.ok) {
-    return { ok: false, status: response.status, error: errorText(response.status, body) };
+    const code = (body as { error_code?: unknown } | null)?.error_code;
+    return {
+      ok: false,
+      status: response.status,
+      error: errorText(response.status, body),
+      code: typeof code === "string" ? code : undefined,
+    };
   }
   return { ok: true, status: response.status, data: body as T };
 }
