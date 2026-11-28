@@ -211,6 +211,11 @@ th {
   color: var(--real-fg);
 }
 
+.badge-error {
+  background: var(--error-bg);
+  color: var(--error-fg);
+}
+
 .badge-pending {
   background: var(--pending-bg);
   color: var(--pending-fg);

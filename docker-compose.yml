@@ -26,6 +26,8 @@ x-backend-env: &backend-env
   # Auth and seed (feature 01)
   SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-168}
   SEED_DEMO: ${SEED_DEMO:-true}
+  # Feature 11: E.164 numbers for the demo customers' WhatsApp (empty = none added)
+  DEMO_CUSTOMER_PHONES: ${DEMO_CUSTOMER_PHONES:-}
   # Operational
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
   WORKER_HEARTBEAT_SECONDS: ${WORKER_HEARTBEAT_SECONDS:-60}
