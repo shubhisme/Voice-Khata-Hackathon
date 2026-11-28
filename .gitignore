@@ -1,1 +1,31 @@
 voice-khata.zip
+
+# Environment (never commit real keys; .env.example is the template)
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.db
+
+# Node / Next.js (web/.gitignore has the full list)
+node_modules/
+.next/
+*.tsbuildinfo
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db

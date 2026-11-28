@@ -126,7 +126,7 @@ Mock mode behavior: canned/ rule-based extraction, simulated WhatsApp inbox insi
 | 09 | Reminders and UPI link | not started | Twilio sandbox | |
 | 10 | Reliability score and credit limit | not started | n/a | |
 | 11 | Seed data | not started | n/a | |
-| 12 | Docker and mock mode | not started | ngrok | |
+| 12 | Docker and mock mode | partial | ngrok (configured only; compose not run) | Built: compose (db, api, worker, web, ngrok) with healthchecks and ordered startup; no `.env` required; per-integration mock/real detection (unit-tested); `/healthz`, `/api/status`; web `/status` page with MOCK banner; ngrok idles without a token; Alembic baseline; seed hook and worker job registry are empty extension points. Not yet: the full mock flow and a passing `scripts/smoke.sh` depend on features 01–09. Compose not run locally (no Docker on the dev machine); Dockerfiles and compose unverified. No hackathon compose template was available. |
 | 13 | Multilingual messages | not started | Groq LLM | |
 
 Status values: `done`, `partial`, `mock-only`, `not started`.

@@ -1,0 +1,129 @@
+# Voice Khata: `docker compose up --build` from a fresh clone, no .env needed.
+#
+# Every variable uses ${VAR:-default} interpolation, so an optional .env (copied from
+# .env.example) overrides the defaults; nothing here requires one. `env_file:` is
+# deliberately not used, because its optional form needs a recent Compose release.
+#
+# Startup order: db (healthy) -> api (migrate + seed + serve, healthy) -> worker, web, ngrok.
+
+x-backend-env: &backend-env
+  # Modes and integrations (empty = not configured = mock for that integration)
+  MOCK_MODE: ${MOCK_MODE:-}
+  GROQ_API_KEY: ${GROQ_API_KEY:-}
+  GROQ_LLM_MODEL: ${GROQ_LLM_MODEL:-}
+  GROQ_STT_MODEL: ${GROQ_STT_MODEL:-}
+  TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+  TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+  TWILIO_WHATSAPP_FROM: ${TWILIO_WHATSAPP_FROM:-}
+  # The api only checks whether this is set, to report "ngrok idle: no token".
+  NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+  NGROK_API_URL: ${NGROK_API_URL:-http://ngrok:4040}
+  INDIC_STT_URL: ${INDIC_STT_URL:-}
+  PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+  # Core. Dev-only defaults: the db port is not published, so these never leave the host.
+  DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://voicekhata:voicekhata@db:5432/voicekhata}
+  APP_SECRET: ${APP_SECRET:-dev-only-insecure-secret-change-me}
+  # Operational
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  WORKER_HEARTBEAT_SECONDS: ${WORKER_HEARTBEAT_SECONDS:-60}
+
+services:
+  db:
+    image: postgres:16.16-alpine
+    environment:
+      POSTGRES_USER: voicekhata
+      POSTGRES_PASSWORD: voicekhata
+      POSTGRES_DB: voicekhata
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    # No `ports:` on purpose: avoids clashing with a Postgres already running on the host.
+    healthcheck:
+      # -h 127.0.0.1 forces TCP, so the check stays red while the image's init-time
+      # temporary server (unix socket only) is running.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U voicekhata -d voicekhata"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./backend
+    environment:
+      <<: *backend-env
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      # python:slim has no curl; urlopen raises (exit 1) on a non-2xx such as 503.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    init: true
+    restart: unless-stopped
+
+  worker:
+    # Same Dockerfile and context as api, so the layers are shared from the build cache.
+    build:
+      context: ./backend
+    command: ["python", "-m", "app.worker"]
+    environment:
+      <<: *backend-env
+    depends_on:
+      api:
+        condition: service_healthy # migrations have run by the time api is healthy
+    init: true
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./web
+    environment:
+      # Read at request time by web/app/api/[...path]/route.ts (not baked into the build).
+      API_INTERNAL_URL: ${API_INTERNAL_URL:-http://api:8000}
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    init: true
+    restart: unless-stopped
+
+  ngrok:
+    # Pinned Alpine build: it has busybox `sh` and `sleep`, which the idle branch needs.
+    image: ngrok/ngrok:3.39.13-alpine
+    # The image's own entrypoint lives at a Nix store path, so we replace it with sh and
+    # reproduce what it does (write the authtoken config, then exec ngrok).
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ -z "$${NGROK_AUTHTOKEN:-}" ]; then
+          echo "[ngrok] NGROK_AUTHTOKEN is empty: tunnel disabled, idling. The app works without it; set it in .env to expose the Twilio webhook."
+          trap 'exit 0' TERM INT
+          while :; do sleep 3600 & wait $$!; done
+        fi
+        printf 'version: 3\nagent:\n  authtoken: %s\n' "$$NGROK_AUTHTOKEN" > /var/lib/ngrok/auth-config.yml
+        echo "[ngrok] starting tunnel to api:8000; public URL is shown below and on http://localhost:3000/status"
+        exec ngrok --config=/var/lib/ngrok/ngrok.yml --config=/var/lib/ngrok/auth-config.yml http api:8000 --log=stdout
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+    ports:
+      - "4040:4040" # ngrok inspector; the image's default config binds it to 0.0.0.0:4040
+    depends_on:
+      api:
+        condition: service_healthy
+    init: true
+    # A bad token makes ngrok exit; do not restart-loop. Nothing else depends on ngrok.
+    restart: "no"
+
+volumes:
+  db-data:

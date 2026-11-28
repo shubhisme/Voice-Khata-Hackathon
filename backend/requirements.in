@@ -1,0 +1,9 @@
+# Direct runtime dependencies (unpinned intent). requirements.txt is the pinned lock.
+fastapi
+uvicorn
+pydantic
+pydantic-settings
+sqlalchemy
+psycopg[binary]
+alembic
+httpx

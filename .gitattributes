@@ -1,0 +1,4 @@
+# Shell scripts run inside Linux containers; CRLF line endings (Windows checkouts) break them.
+*.sh text eol=lf
+docker-compose.yml text eol=lf
+Dockerfile text eol=lf
