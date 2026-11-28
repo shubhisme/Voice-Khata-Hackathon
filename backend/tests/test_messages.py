@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import re
+from pathlib import Path
 
 import pytest
 
@@ -21,6 +23,9 @@ CODES = [
     messages.AUDIO_UNSUPPORTED_TYPE,
     messages.REQUEST_HEADER_MISSING,
     messages.MIC_DISABLED,
+    messages.MIC_PERMISSION_DENIED,
+    messages.MIC_UNSUPPORTED,
+    messages.NETWORK_ERROR,
 ]
 DEVANAGARI = re.compile(r"[ऀ-ॿ]")
 GUJARATI = re.compile(r"[઀-૿]")
@@ -55,3 +60,21 @@ def test_user_text_with_braces_cannot_break_formatting() -> None:
 
 def test_unreviewed_status_is_stated_in_the_module() -> None:
     assert "UNREVIEWED" in (messages.__doc__ or "")
+
+
+WEB_MIRROR = Path(__file__).resolve().parents[2] / "web" / "lib" / "messages.json"
+# The messages the web app shows by itself, in the browser. Everything else arrives from the API.
+WEB_CODES = [
+    messages.TEXT_EMPTY,
+    messages.MIC_DISABLED,
+    messages.MIC_PERMISSION_DENIED,
+    messages.MIC_UNSUPPORTED,
+    messages.NETWORK_ERROR,
+]
+
+
+def test_the_web_mirror_matches_the_catalogue_exactly() -> None:
+    mirror = json.loads(WEB_MIRROR.read_text(encoding="utf-8"))
+    assert set(mirror) == set(WEB_CODES)
+    for code in WEB_CODES:
+        assert mirror[code] == {lang.value: messages.message(code, lang) for lang in Language}

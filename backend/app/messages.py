@@ -27,6 +27,11 @@ AUDIO_EMPTY: Final = "audio_empty"
 AUDIO_UNSUPPORTED_TYPE: Final = "audio_unsupported_type"
 REQUEST_HEADER_MISSING: Final = "request_header_missing"
 MIC_DISABLED: Final = "mic_disabled"
+# Shown by the web app itself (never returned by the API): the browser said no, or the
+# server could not be reached. Mirrored in web/lib/messages.json, pinned by a test.
+MIC_PERMISSION_DENIED: Final = "mic_permission_denied"
+MIC_UNSUPPORTED: Final = "mic_unsupported"
+NETWORK_ERROR: Final = "network_error"
 
 CATALOGUE: Final[dict[str, dict[Language, str]]] = {
     STUB_REPLY: {
@@ -94,6 +99,37 @@ CATALOGUE: Final[dict[str, dict[Language, str]]] = {
         Language.HINDI: "माइक के लिए Groq key चाहिए। अभी टाइप करके भेजिए।",
         Language.MARATHI: "माइकसाठी Groq key लागते. सध्या टाइप करून पाठवा.",
         Language.GUJARATI: "માઇક માટે Groq key જોઈએ. હમણાં ટાઇપ કરીને મોકલો.",
+    },
+    MIC_PERMISSION_DENIED: {
+        Language.HINGLISH: (
+            "Mic ki ijazat nahi mili. Browser settings mein mic allow kijiye, ya type kar dijiye."
+        ),
+        Language.HINDI: (
+            "माइक की अनुमति नहीं मिली। ब्राउज़र सेटिंग में माइक की अनुमति दीजिए, या टाइप कर दीजिए।"
+        ),
+        Language.MARATHI: (
+            "माइकची परवानगी मिळाली नाही. ब्राउझर सेटिंगमध्ये माइकला परवानगी द्या, किंवा टाइप करा."
+        ),
+        Language.GUJARATI: (
+            "માઇકની પરવાનગી મળી નથી. બ્રાઉઝર સેટિંગમાં માઇકને પરવાનગી આપો, અથવા ટાઇપ કરો."
+        ),
+    },
+    MIC_UNSUPPORTED: {
+        Language.HINGLISH: "Is browser mein recording nahi chalti. Type karke bhej dijiye.",
+        Language.HINDI: "इस ब्राउज़र में रिकॉर्डिंग नहीं चलती। टाइप करके भेज दीजिए।",
+        Language.MARATHI: "या ब्राउझरमध्ये रेकॉर्डिंग चालत नाही. टाइप करून पाठवा.",
+        Language.GUJARATI: "આ બ્રાઉઝરમાં રેકોર્ડિંગ ચાલતું નથી. ટાઇપ કરીને મોકલો.",
+    },
+    NETWORK_ERROR: {
+        Language.HINGLISH: (
+            "Server se judna nahi ho paya. Internet dekhiye aur dobara bhejiye. "
+            "Aapka likha hua yahin hai."
+        ),
+        Language.HINDI: ("सर्वर से जुड़ नहीं पाया। इंटरनेट देखिए और दोबारा भेजिए। आपका लिखा हुआ यहीं है।"),
+        Language.MARATHI: (
+            "सर्व्हरशी जोडता आले नाही. इंटरनेट तपासा आणि पुन्हा पाठवा. तुम्ही लिहिलेले इथेच आहे."
+        ),
+        Language.GUJARATI: ("સર્વર સાથે જોડાઈ શકાયું નહીં. ઇન્ટરનેટ તપાસો અને ફરી મોકલો. તમે લખેલું અહીં જ છે."),
     },
 }
 
