@@ -8,6 +8,8 @@ import { RequireAuth } from "@/components/RequireAuth";
 import { LANGUAGES } from "@/lib/api";
 import { formatINR } from "@/lib/money";
 
+import { TurnConsole } from "./TurnConsole";
+
 export function HomeView() {
   const { logout } = useAuth();
   const router = useRouter();
@@ -28,10 +30,7 @@ export function HomeView() {
               shop.preferred_language}{" "}
             · default credit limit {formatINR(shop.default_credit_limit_paise)}
           </p>
-          <p className="muted">
-            Signed in. The udhaar input and WhatsApp features are not built yet; the demo
-            customers and their balances are on the Customers page.
-          </p>
+          <TurnConsole shop={shop} />
           <p className="row-start">
             <Link href="/customers" className="button">
               Customers
