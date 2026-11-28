@@ -372,6 +372,12 @@ def _last_original(db: Session) -> Entry | None:
     )
 
 
+def last_entry_in_effect(db: Session) -> Entry | None:
+    """The entry ``undo_last`` / ``correct_last`` would act on now, if any (read-only)."""
+    _require_scope(db)
+    return _last_original(db)
+
+
 def reverse_entry(
     db: Session,
     entry_id: uuid.UUID,

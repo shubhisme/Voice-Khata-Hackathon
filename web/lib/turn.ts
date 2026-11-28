@@ -4,7 +4,7 @@ import type { Language } from "./api";
 
 export type TurnStatus = "stub" | "ok" | "clarify" | "error";
 
-/** Placeholder: no card types exist yet (03, 06 and 07 add them). Ignore unknown `type`s. */
+/** Any card. The typed ones (entry_saved, entry_reversed) are in ./cards.ts; ignore unknown `type`s. */
 export interface TurnCard {
   type: string;
   [key: string]: unknown;

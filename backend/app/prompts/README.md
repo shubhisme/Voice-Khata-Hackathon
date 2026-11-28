@@ -1,4 +1,19 @@
 # Prompts
 
-Versioned prompt files (for example `extract_entries.v1.md`) live here, not inline in code
-(AGENTS.md section 3). Empty until feature 03.
+Versioned prompt files, never inline strings in code (AGENTS.md section 3). A changed prompt
+gets a new file (`extract_v2.md`) and the code switches to it, so a reply can always be traced
+to the exact prompt that produced it.
+
+| File | Used by | Placeholders |
+|---|---|---|
+| `classify_v1.md` | `app.nodes.classify_intent` (real mode) | `now_ist`, `shop_language`, `roster` |
+| `extract_v1.md` | `app.nodes.extract_entries` (real mode) | `now_ist`, `shop_language`, `roster` |
+| `user_message_v1.md` | both: wraps the shopkeeper's text as a delimited data block | `message` |
+
+Placeholders are written `{{name}}` and filled by `app.prompts.render` with plain string
+replacement (no `str.format`, so the JSON braces in the examples are safe). The shopkeeper's
+text only ever goes into `user_message_v1.md`, never into a system prompt, and the end marker
+is neutralised if the text contains it. `tests/test_prompts.py` keeps each rendered system
+prompt under about 1.5k tokens, estimated from its character count.
+
+Mock mode uses no prompts: `app/mock/rules.py` reads the text with rules.

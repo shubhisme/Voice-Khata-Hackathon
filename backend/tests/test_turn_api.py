@@ -127,29 +127,24 @@ def test_nothing_is_normalised_trimmed_or_recased(client: TestClient, spy: Spy) 
 
 
 @pytest.mark.parametrize("language", [lang.value for lang in Language])
-def test_stub_reply_is_in_the_shops_language_and_labelled_stub(
+def test_reply_comes_from_the_graph_in_the_shops_language(
     client: TestClient, language: str
 ) -> None:
-    login(client, language)
+    login(client, language)  # a new shop: no customers yet
     response = client.post("/api/turn", json={"text": "Sharma ji ke 450 udhaar"})
     body = response.json()
-    assert body["status"] == "stub"
+    assert body["status"] == "ok"  # no longer the 02 stub
     assert body["reply_language"] == language
     assert body["cards"] == []
     assert body["reply_text"] == messages.message(
-        messages.STUB_REPLY, Language(language), text="Sharma ji ke 450 udhaar"
+        messages.CUSTOMER_NOT_FOUND, Language(language), names="Sharma ji"
     )
-    assert "Sharma ji ke 450 udhaar" in body["reply_text"]
     assert body["turn_id"]
 
 
-def test_hinglish_stub_matches_the_documented_example(client: TestClient) -> None:
-    login(client, "hinglish")
-    body = client.post("/api/turn", json={"text": "hello"}).json()
-    assert body["reply_text"] == ('Mil gaya: "hello". Isko samajhne wala hissa abhi ban raha hai.')
-
-
-def test_stub_writes_nothing(client: TestClient, db_factory: sessionmaker[Session]) -> None:
+def test_turns_without_a_known_customer_write_nothing(
+    client: TestClient, db_factory: sessionmaker[Session]
+) -> None:
     login(client)
     before = entry_count(db_factory)
     for text in ("Sharma ji ke 450 udhaar", "Aaj ka hisaab batao", "शर्मा जी के 450 उधार"):
@@ -378,7 +373,7 @@ def test_audio_success_transcribes_then_runs_the_turn_as_voice(
     assert body["transcript"] == spoken
     assert body["reply"]["input_text"] == spoken
     assert body["reply"]["source"] == "voice"
-    assert body["reply"]["status"] == "stub"
+    assert body["reply"]["status"] == "ok"  # name in Devanagari: not found by the 04 stub
     assert spy.calls == [(spoken, "voice")]
     assert len(seen) == 1
     assert entry_count(db_factory) == before

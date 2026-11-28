@@ -10,6 +10,8 @@ from fastapi import FastAPI
 from app.api import auth, customers, entries, health, shop, status, turn
 from app.api.csrf import require_json_for_writes
 from app.config import get_settings
+from app.graph.checkpointer import open_checkpointer
+from app.graph.engine import TurnEngine, configure_turn_engine
 from app.log import configure_logging, log_startup_banner
 from app.modes import detect_modes
 
@@ -29,7 +31,15 @@ PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     log_startup_banner("api", settings, detect_modes(settings))
-    yield
+    # Feature 03: the turn graph's checkpointer (Postgres saver, setup() once; falls back to
+    # process memory with a warning if it cannot start).
+    checkpoints = open_checkpointer(settings.database_url)
+    configure_turn_engine(TurnEngine(checkpoints.saver))
+    try:
+        yield
+    finally:
+        configure_turn_engine(None)
+        checkpoints.close()
 
 
 def create_app() -> FastAPI:

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.deps import get_db
 from app.config import Settings, get_settings
+from app.graph.engine import configure_turn_engine
 from app.main import app
 from app.models import Base
 
@@ -40,11 +41,14 @@ APP_ENV_VARS = [
 
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """Keys exported in the developer's shell must not leak into tests."""
+    """Keys exported in the developer's shell must not leak into tests. With no Groq key the
+    turn graph runs in mock mode, so no test can reach Groq."""
     for name in APP_ENV_VARS:
         monkeypatch.delenv(name, raising=False)
     get_settings.cache_clear()
+    configure_turn_engine(None)  # a fresh in-memory checkpointer for every test
     yield
+    configure_turn_engine(None)
     get_settings.cache_clear()
 
 

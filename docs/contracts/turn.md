@@ -12,23 +12,26 @@ def run_turn(db: Session, shop: Shop, text: str, *, source: Literal["text", "voi
 - `text` is the request body's string, **byte for byte**: no trim, no Unicode normalisation, no case change. The API has already rejected empty or whitespace-only text and anything over 500 characters (counted as Unicode characters, not bytes).
 - For `source="voice"`, `text` is the STT transcript: Whisper's surrounding whitespace is stripped by the STT client, nothing else. A Hinglish shop's transcript may come back in **Devanagari**, so the pipeline must accept both scripts there.
 - **03 replaces only the body.** The signature and `TurnReply` stay. Nothing outside `app/graph/` should need to change.
-- Today's body is a **stub**: it echoes the input, says understanding arrives in step 03, returns `status="stub"` and writes nothing.
+- Since feature 03 the body runs the LangGraph pipeline (`app/graph/engine.py`, README "How it understands you"). It saves all of a turn's entries in one transaction or none, and may pause with a question (`status="clarify"`). The 02 stub body is gone.
 
 ## `TurnReply`
 
 | Field | Type | Notes |
 |---|---|---|
-| `turn_id` | UUID | One per turn. Pass it as `turn_id` to `ledger.record_*` so a turn's entries group together (see the ledger contract). |
+| `turn_id` | UUID | One per turn. Pass it as `turn_id` to `ledger.record_*` so a turn's entries group together (see the ledger contract). A turn that paused for a question keeps its `turn_id` in the reply that resumes it. |
 | `input_text` | str | Exactly what `run_turn` received. |
 | `source` | `text` \| `voice` | |
 | `reply_text` | str | In the shop's language and script (`reply_language`). Shown on the card, read aloud on request. |
 | `reply_language` | `hinglish` \| `hindi` \| `marathi` \| `gujarati` | |
 | `status` | `stub` \| `ok` \| `clarify` \| `error` | `stub` only from this step's placeholder body. 03 uses `ok`, `clarify` (the graph is paused, waiting for an answer) and `error`. |
-| `cards` | list of `TurnCard` | Always `[]` today. |
+| `cards` | list of cards | `entry_saved` (one per saved entry) and `entry_reversed` (voice undo/correct) since 03; `[]` otherwise. |
 
 ### `cards`
 
-Pydantic cannot build a discriminated union of zero variants, so `TurnCard` is a **documented placeholder**: a base model with `type: str` that allows extra fields. When the first typed cards arrive (saved entry with an Undo action: 03/06; balance and summary: 07), each becomes a subclass with `type: Literal["..."]`, and the annotation becomes `list[Annotated[A | B, Field(discriminator="type")]]`.
+`TurnCard` is the base (`type: str`, extras allowed); each card type subclasses it with `type: Literal["..."]`, and `TurnReply.cards` is `list[Annotated[EntrySavedCard | EntryReversedCard, Field(discriminator="type")]]`. 07 adds its cards to that union.
+
+- **`entry_saved`:** `entry_id`, `customer_id`, `customer_name`, `kind` (`udhaar` | `payment`), `amount_paise`, `balance_paise` (the customer's balance from `settle()` after the whole turn), `items`, `promise_phrase`, and `undo: {method: "POST", path: "/api/entries/{entry_id}/reverse"}`. The web app only follows an `undo.path` of exactly that shape.
+- **`entry_reversed`:** `reversal_entry_id`, `reversed_entry_id`, `customer_id`, `customer_name`, `kind` and `amount_paise` of the cancelled entry, `replacement_entry_id` / `replacement_amount_paise` (a correction; null for an undo), `balance_paise`.
 
 ### Keeping it backwards-compatible
 
@@ -37,9 +40,9 @@ Pydantic cannot build a discriminated union of zero variants, so `TurnCard` is a
 - The web app ignores a card whose `type` it does not know, and ignores unknown fields. New cards ship together with their UI.
 - Keep `reply_text` always filled, even when cards carry the real content: it is what is read aloud and what the stub-era UI shows.
 
-### Checkpointer `thread_id`
+### Checkpointer `thread_id` (decided by 03)
 
-Not decided here. Suggested for 03: use the **shop id** as the conversation key (one open clarification per shop, resumed by the next message) and `turn_id` for the individual run, for example `thread_id = f"{shop.id}"` and `turn_id` in the run's metadata. 03 owns this decision and should note it in its Deviations.
+`thread_id` = the **shop id**: one open question per shop, checked against that shop's next message, and two shops never share one. The run's `turn_id` is in the run metadata. A new (non-resuming) turn clears the shop's thread first, so the checkpoint tables only hold the current turn. Details and the abandon/expiry rules are in `FEATURES/03-intent-and-extraction.md` (Deviations).
 
 ## HTTP
 
