@@ -407,3 +407,61 @@ button.primary {
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+/* Feature 03: the question the agent is waiting on, and the saved-entry cards. */
+.reply-clarify {
+  border-left-color: var(--pending-fg);
+  background: var(--pending-bg);
+}
+
+.reply-clarify .reply-text {
+  color: var(--pending-fg);
+  font-weight: 600;
+}
+
+.entry-cards {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry-card {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.entry-card p {
+  margin: 0;
+}
+
+.entry-card-undone {
+  opacity: 0.65;
+}
+
+.entry-head,
+.entry-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.entry-amount {
+  margin-left: auto;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.entry-foot {
+  justify-content: space-between;
+}
+
+.entry-undo {
+  min-height: 2.5rem;
+  padding: 0.25rem 1rem;
+}

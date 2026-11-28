@@ -10,6 +10,8 @@ import { uiMessage } from "@/lib/messages";
 import { speechLang } from "@/lib/speech";
 import { MAX_TEXT_CHARS, REQUEST_HEADER, type AudioTurn, type TurnReply } from "@/lib/turn";
 
+import { TurnCards } from "./TurnCards";
+
 // The whole shopkeeper interface: one plain text box (so dictation tools such as Wispr Flow
 // just work), an optional mic, and the reply as a large card. The text is sent exactly as
 // typed: no trimming, no normalisation, no case changes.
@@ -173,7 +175,9 @@ export function TurnConsole({ shop }: { shop: Shop }) {
         className="turn-input"
         rows={4}
         value={text}
-        placeholder="Sharma ji ke 450 udhaar, kal denge"
+        placeholder={
+          reply?.status === "clarify" ? "Your answer…" : "Sharma ji ke 450 udhaar, kal denge"
+        }
         onChange={(event) => setText(event.target.value)}
         onKeyDown={onKeyDown}
       />
@@ -229,7 +233,9 @@ export function TurnConsole({ shop }: { shop: Shop }) {
 
       <div aria-live="polite">
         {reply && (
-          <article className="reply-card">
+          <article
+            className={reply.status === "clarify" ? "reply-card reply-clarify" : "reply-card"}
+          >
             {transcript !== null && (
               <p className="transcript">
                 <span className="small muted">Heard: </span>
@@ -241,7 +247,12 @@ export function TurnConsole({ shop }: { shop: Shop }) {
                 Preview · understanding arrives in step 03
               </span>
             )}
+            {reply.status === "clarify" && (
+              <span className="badge badge-pending">Question · answer in the box above</span>
+            )}
+            {reply.status === "error" && <span className="badge badge-error">Not saved</span>}
             <p className="reply-text">{reply.reply_text}</p>
+            <TurnCards key={reply.turn_id + reply.input_text} cards={reply.cards} />
           </article>
         )}
       </div>
