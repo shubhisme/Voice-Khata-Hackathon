@@ -446,3 +446,58 @@ def test_sql_order_equals_the_python_order_key(world: World) -> None:
         db.commit()
     entries = world.all_entries()  # ORDER BY ENTRY_ORDER
     assert [e.id for e in entries] == [e.id for e in sorted(entries, key=entry_order_key)]
+
+
+# ------------------------------------------------- trusted created_at (seed history, feature 11)
+
+
+def test_reverse_entry_and_correct_last_accept_a_trusted_timestamp(world: World) -> None:
+    """Seed history dates a reversal and a correction at a point in the past."""
+    with world.shop(world.a) as db:
+        first = ledger.record_udhaar(db, world.a_sharma, 45000, created_at=T0)
+        undone = ledger.reverse_entry(db, first.created[0].id, created_at=T0 + timedelta(minutes=1))
+        second = ledger.record_udhaar(
+            db, world.a_verma, 30000, created_at=T0 + timedelta(minutes=5)
+        )
+        corrected = ledger.correct_last(
+            db, 35000, created_at=T0 + timedelta(minutes=6), source=EntrySource.SEED
+        )
+        db.commit()
+    assert undone.created[0].created_at == T0 + timedelta(minutes=1)
+    reversal, replacement = corrected.created
+    assert reversal.created_at == replacement.created_at == T0 + timedelta(minutes=6)
+    assert reversal.reverses_entry_id == second.created[0].id
+    assert replacement.replaces_entry_id == second.created[0].id
+    assert corrected.settlement.balance_paise == 35000
+
+
+def test_a_reversal_cannot_be_dated_before_its_entry_or_naive(world: World) -> None:
+    with world.shop(world.a) as db:
+        entry = ledger.record_udhaar(db, world.a_sharma, 45000, created_at=T0).created[0]
+        with pytest.raises(InvalidEntryError):
+            ledger.reverse_entry(db, entry.id, created_at=T0 - timedelta(minutes=1))
+        with pytest.raises(InvalidEntryError):
+            ledger.correct_last(db, 50000, created_at=T0 - timedelta(minutes=1))
+        with pytest.raises(InvalidEntryError):
+            ledger.reverse_entry(db, entry.id, created_at=T0.replace(tzinfo=None))
+        db.rollback()
+    assert world.all_entries() == []  # nothing was written
+
+
+def test_balances_for_all_matches_balance_for_and_stays_in_one_shop(world: World) -> None:
+    with world.shop(world.a) as db:
+        ledger.record_udhaar(db, world.a_sharma, 45000, created_at=T0)
+        ledger.record_payment(db, world.a_sharma, 10000, created_at=T0 + timedelta(hours=1))
+        ledger.record_udhaar(db, world.a_verma, 8000, created_at=T0 + timedelta(hours=2))
+        db.commit()
+    with world.shop(world.b) as db:
+        ledger.record_udhaar(db, world.b_gupta, 99900, created_at=T0)
+        db.commit()
+    with world.shop(world.a) as db:
+        everyone = ledger.balances_for_all(db)
+        assert set(everyone) == {world.a_sharma, world.a_verma}  # not shop B's customer
+        for customer_id, settlement in everyone.items():
+            assert settlement == ledger.balance_for(db, customer_id)
+        assert everyone[world.a_sharma].balance_paise == 35000
+    with unscoped_session(world.factory) as db, pytest.raises(TenancyError):
+        ledger.balances_for_all(db)
