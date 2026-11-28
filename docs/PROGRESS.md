@@ -1,6 +1,6 @@
 # Voice Khata — team progress and blockers
 
-**As of 2026-11-28.** Four of the 13 steps are merged, and all four are `partial`: 12 (Docker and mock mode), 01 (auth and multi-tenancy, PR #1), 06 (ledger core, PR #4, built ahead of its turn) and 11 (seed data, this PR). **Next is step 4, feature 02 (input and STT).**
+**As of 2026-11-28.** Five of the 13 steps are merged, and all five are `partial`: 12 (Docker and mock mode), 01 (auth and multi-tenancy, PR #1), 06 (ledger core, PR #4, built ahead of its turn), 11 (seed data, PR #5) and 02 (input and STT, this PR). **Next is step 5, feature 03 (intent and extraction).**
 
 We build **one step at a time, in the `SPEC.md` §9 order**, with no parallel tracks. `SPEC.md` §10 is the authoritative status table, and the deck quotes only that one. This file is the plan: where we are, what blocks what, and what is stuck right now. If the two ever disagree, `SPEC.md` wins and this file gets fixed.
 
@@ -10,9 +10,9 @@ We build **one step at a time, in the `SPEC.md` §9 order**, with no parallel tr
 |---|---|---|---|---|---|
 | 1 | 12 Docker and mock mode | partial | direct to master (`f26d712`) | | full mock flow and `smoke.sh` (03, 06, 07, 08) |
 | 2 | 01 Auth and multi-tenancy | partial | #1 | | entries isolation (06), reminders isolation (09), webhook tenant matching (08) |
-| 3 | 11 Seed data | partial | `feat/11-seed-data` (number pending) | | verified/disputed (08), reminder rows (09), score check (10) |
-| 4 | **02 Input and STT** — next | not started | | | the graph entry point (03) |
-| 5 | 03 Intent and extraction | not started | | | customer resolution (04), dates (05), saving entries (06) |
+| 3 | 11 Seed data | partial | #5 | | verified/disputed (08), reminder rows (09), score check (10) |
+| 4 | 02 Input and STT | partial | `feat/02-input-and-stt` (number pending) | | the graph entry point (03) |
+| 5 | **03 Intent and extraction** — next | not started | | | customer resolution (04), dates (05), saving entries (06) |
 | 6 | 04 Customer resolution | not started | | | none |
 | 7 | 05 Date resolution | not started | | | none |
 | 8 | 06 Ledger, payments, undo | partial | #4 (core; built ahead of its §9 turn, before 02–05) | | utterance undo/correct (03), correction WhatsApp message (08), Undo button (02/03) |
@@ -65,7 +65,7 @@ Tick an item in the PR that resolves it.
 | ~~Entries isolation test: add a row to the harness in `backend/tests/test_isolation.py`~~ closed: `entries` case plus reverse/undo/correct/create tests | 01 | 06 (core) |
 | Reminders isolation test: add a row to the same harness | 01 | 09 |
 | Twilio webhook tenant matching (only `find_customers_by_whatsapp_number` in `app/services/customer_lookup.py` exists) | 01 | 08 |
-| Audio upload route must be added to `NON_JSON_ALLOWED` in `app/api/csrf.py`, or it gets 415 | 01 | 02 |
+| ~~Audio upload route must be added to `NON_JSON_ALLOWED` in `app/api/csrf.py`, or it gets 415~~ closed: `/api/turn/audio` is listed and requires the `X-VK-Request: 1` header | 01 | 02 |
 | Full mock flow (login → add udhaar → query → payment → simulated WhatsApp reply) and a passing `scripts/smoke.sh` | 12 | 03, 06, 07, 08 |
 
 ## 5. How we work
