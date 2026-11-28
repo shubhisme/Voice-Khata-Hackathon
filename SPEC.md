@@ -115,7 +115,7 @@ Mock mode behavior: canned/ rule-based extraction, simulated WhatsApp inbox insi
 ## 10. Implementation Status (agent keeps this current; deck quotes only this)
 | # | Feature | Status | Real integration used | Notes / deviations |
 |---|---|---|---|---|
-| 01 | Auth and multi-tenancy | not started | n/a | |
+| 01 | Auth and multi-tenancy | partial | n/a | Built: shop signup/login/logout/me with argon2id hashes; server-side sessions (HMAC-SHA256 token hash in DB, HttpOnly `vk_session` cookie, `SESSION_TTL_HOURS`); profile edit (name, owner, language, UPI ID, default limit; timezone fixed to Asia/Kolkata); fail-closed ORM tenancy guard (`ShopScoped` + `with_loader_criteria`, raises when unscoped, explicit `unscoped_session()` escape hatch); minimal customers API; JSON-only writes (CSRF); route-table test that every non-public route is 401 without a cookie; customers isolation tests; two seeded demo shops (`SEED_DEMO`); login/signup/profile web pages. Not yet: entries isolation test (06), reminders isolation test (09), Twilio webhook tenant matching (08; only the number→shop lookup helper exists). One owner login per shop (no staff logins). Compose not run locally; tested on SQLite only, not yet against Postgres. Web pages checked by build/lint/typecheck and curl through the proxy, not in a browser. |
 | 02 | Text/dictation input, optional mic | not started | Groq STT (optional) | |
 | 03 | Intent and multi-entry extraction | not started | Groq LLM | |
 | 04 | Fuzzy customer resolution | not started | n/a | |

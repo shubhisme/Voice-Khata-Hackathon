@@ -4,10 +4,11 @@ A text and voice-first udhaar (credit) ledger for kirana shopkeepers. The shopke
 dictates one sentence, and the entry is logged, totalled, confirmed to the customer on
 WhatsApp, and followed up with polite reminders. See [SPEC.md](SPEC.md).
 
-> **Current state: skeleton only (feature 12, `partial`).** The stack boots with no keys,
-> works out per integration whether it is real or mocked, and shows that on a status page.
-> Login, the ledger, the LangGraph pipeline, WhatsApp handling and reminders are **not built
-> yet**. [SPEC.md](SPEC.md) §10 is the honest per-feature status.
+> **Current state: skeleton (feature 12) plus shop login and multi-tenancy (feature 01),
+> both `partial`.** The stack boots with no keys, shows per integration whether it is real
+> or mocked, and lets a shop sign up, log in and edit its profile. The ledger, the LangGraph
+> pipeline, WhatsApp handling and reminders are **not built yet**. [SPEC.md](SPEC.md) §10
+> is the honest per-feature status.
 
 ## Run it
 
@@ -23,7 +24,7 @@ Then open:
 
 | URL | What |
 |---|---|
-| http://localhost:3000 | Web app |
+| http://localhost:3000 | Web app (redirects to `/login` when signed out) |
 | http://localhost:3000/status | Mock/real state per integration, ngrok URL, Twilio webhook URL |
 | http://localhost:8000/healthz | API health (200 only when Postgres answers) |
 | http://localhost:8000/api/status | Same status as JSON |
@@ -31,12 +32,39 @@ Then open:
 
 Host ports 3000, 8000 and 4040 must be free. Postgres is not published to the host.
 
+### Demo logins
+
+On every api start the seed hook creates these two shops if they are missing (it never
+duplicates them). Set `SEED_DEMO=false` to skip it.
+
+| Shop | Owner | Language | Default credit limit | Email | Password |
+|---|---|---|---|---|---|
+| Sharma General Store | Ramesh Sharma | Hinglish | ₹2,000 | `sharma@demo.voicekhata.test` | `demo1234` |
+| Patil Kirana | Suresh Patil | Marathi | ₹1,500 | `patil@demo.voicekhata.test` | `demo1234` |
+
+> **Demo only.** This password is public. Do not keep real data in these accounts, and
+> run with `SEED_DEMO=false` anywhere that is not a local demo. The `.test` domain is
+> reserved, so these addresses can never belong to anyone. No UPI ID is set on them.
+> Customers and ledger history for them arrive with feature 11.
+
+### Your own shop
+
+Open http://localhost:3000/signup and enter the shop name, owner name, message language,
+email and a password of at least 8 characters. Signing up logs you in. Under **Profile**
+you can change the shop and owner names, language, UPI ID (`name@bank`) and the default
+credit limit (whole rupees). The timezone is fixed to Asia/Kolkata.
+
+Each shop sees only its own data. The session is an HttpOnly cookie (`vk_session`, 7 days
+by default, `SESSION_TTL_HOURS`). Passwords are stored as argon2id hashes. The API's
+interactive docs (`/docs`, `/openapi.json`) are turned off, since they would be
+unauthenticated routes.
+
 ### Services
 
 | Service | What it does |
 |---|---|
 | `db` | Postgres 16, named volume `db-data`, `pg_isready` healthcheck |
-| `api` | FastAPI. On start: `alembic upgrade head`, then the seed hook (a no-op until feature 11), then uvicorn |
+| `api` | FastAPI. On start: `alembic upgrade head`, then the seed hook (the demo shops above), then uvicorn |
 | `worker` | Same image as `api`. Scheduler loop with an empty job registry and a heartbeat log line |
 | `web` | Next.js UI. Proxies `/api/*` to `api` at request time (`API_INTERNAL_URL`) |
 | `ngrok` | Tunnel to `api:8000`. With no `NGROK_AUTHTOKEN` it logs one line and idles |
@@ -99,12 +127,15 @@ cd backend
 python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python -m pytest
 .venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/mypy app tests migrations
-.venv/bin/uvicorn app.main:app --reload          # needs DATABASE_URL for /healthz
+# Local run without Postgres: SQLite works for development (compose uses Postgres)
+export DATABASE_URL=sqlite:///./dev.db
+.venv/bin/alembic upgrade head && .venv/bin/python -m app.seed
+.venv/bin/uvicorn app.main:app --reload
 
 # Web: Node 24
 cd web
 npm ci
-npm run lint && npm run typecheck && npm run build
+npm run lint && npm run typecheck && npm test && npm run build
 API_INTERNAL_URL=http://localhost:8000 npm run dev
 ```
 
@@ -116,7 +147,7 @@ payment steps are placeholders until features 06 and 07 exist.
 
 ```
 docker-compose.yml  .env.example  SPEC.md  AGENTS.md  FEATURES/
-backend/   FastAPI api + worker (app/{api,config,modes,log,db,models,services,seed,worker,graph,nodes,prompts,mock}), migrations/, tests/
-web/       Next.js App Router UI (status page, /api proxy)
+backend/   FastAPI api + worker (app/{api,config,modes,log,db,models,tenancy,security,validation,services,seed,worker,graph,nodes,prompts,mock}), migrations/, tests/
+web/       Next.js App Router UI (login, signup, profile, status, /api proxy)
 scripts/   smoke.sh
 ```

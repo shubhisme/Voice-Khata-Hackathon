@@ -93,7 +93,8 @@ def safe_database_target(database_url: str) -> str:
 
 
 DEV_KEY_WARNING = (
-    "APP_SECRET is the dev default; it signs login sessions, so set your own outside local demos."
+    "APP_SECRET is the dev default; it keys the login-session token hashes, so set your "
+    "own outside local demos."
 )
 
 
