@@ -38,7 +38,8 @@ def test_seed_demo_creates_two_shops_exactly_once(
     assert settings.seed_demo is True
     first = run_seed(settings, db_factory)
     second = run_seed(settings, db_factory)
-    assert first.created == 2
+    assert first.shops == 2
+    assert first.created == first.shops + first.customers + first.entries
     assert second.created == 0
     shops = _shops(db_factory)
     assert [s.email for s in shops] == [
@@ -63,7 +64,8 @@ def test_seed_demo_creates_two_shops_exactly_once(
     assert all(s.upi_id is None for s in shops)
     assert all(s.timezone == "Asia/Kolkata" for s in shops)
     with unscoped_session(db_factory) as db:
-        assert db.scalars(select(Customer)).all() == []  # customers are feature 11
+        # Customers and history are feature 11 (see tests/test_seed_data.py).
+        assert len(db.scalars(select(Customer)).all()) == first.customers > 0
 
 
 def test_seed_demo_false_creates_nothing(
@@ -136,7 +138,7 @@ def test_alembic_upgrade_and_downgrade_whole_chain(tmp_path: Path) -> None:
 
     command.upgrade(cfg, "head")
     command.upgrade(cfg, "head")  # re-running is a no-op
-    assert _version(url) == "0003"
+    assert _version(url) == "0004"
     assert _tables(url) == {"alembic_version", "shops", "sessions", "customers", "entries"}
 
     command.downgrade(cfg, "0001")
@@ -144,7 +146,7 @@ def test_alembic_upgrade_and_downgrade_whole_chain(tmp_path: Path) -> None:
     assert _tables(url) == {"alembic_version"}
 
     command.upgrade(cfg, "head")  # and back up again cleanly
-    assert _version(url) == "0003"
+    assert _version(url) == "0004"
 
 
 def test_alembic_0002_to_0003_adds_and_removes_entries_and_triggers(tmp_path: Path) -> None:
@@ -172,7 +174,7 @@ def test_alembic_has_exactly_one_head() -> None:
     from alembic.script import ScriptDirectory
 
     heads = ScriptDirectory.from_config(_alembic_config("sqlite://")).get_heads()
-    assert heads == ["0003"]
+    assert heads == ["0004"]
 
 
 def test_postgres_offline_sql_creates_and_drops_the_triggers(
@@ -197,6 +199,24 @@ def test_postgres_offline_sql_creates_and_drops_the_triggers(
         assert f"DROP TRIGGER IF EXISTS {trigger} ON entries;" in down
     assert "DROP FUNCTION IF EXISTS entries_append_only();" in down
     assert "DROP TABLE entries;" in down
+
+
+def test_postgres_offline_sql_for_0004_is_plain_add_column_and_index(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    cfg = _alembic_config("postgresql+psycopg://u:p@localhost/x")
+    command.upgrade(cfg, "0003:0004", sql=True)
+    up = capsys.readouterr().out
+    assert "ALTER TABLE customers ADD COLUMN area VARCHAR(60);" in up
+    assert "ALTER TABLE customers ADD COLUMN seed_key VARCHAR(40);" in up
+    assert (
+        "CREATE UNIQUE INDEX uq_customers_shop_id_seed_key ON customers (shop_id, seed_key);" in up
+    )
+    command.downgrade(cfg, "0004:0003", sql=True)
+    down = capsys.readouterr().out
+    assert "DROP INDEX uq_customers_shop_id_seed_key;" in down
+    assert "ALTER TABLE customers DROP COLUMN seed_key;" in down
+    assert "ALTER TABLE customers DROP COLUMN area;" in down
 
 
 def test_migrations_match_the_models(tmp_path: Path) -> None:

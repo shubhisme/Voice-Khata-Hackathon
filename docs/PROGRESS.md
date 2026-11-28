@@ -1,6 +1,6 @@
 # Voice Khata — team progress and blockers
 
-**As of 2026-11-28.** Two of the 13 steps are merged, and both are `partial`: 12 (Docker and mock mode) and 01 (auth and multi-tenancy, PR #1). **Next is step 3, feature 11 (seed data).**
+**As of 2026-11-28.** Four of the 13 steps are merged, and all four are `partial`: 12 (Docker and mock mode), 01 (auth and multi-tenancy, PR #1), 06 (ledger core, PR #4, built ahead of its turn) and 11 (seed data, this PR). **Next is step 4, feature 02 (input and STT).**
 
 We build **one step at a time, in the `SPEC.md` §9 order**, with no parallel tracks. `SPEC.md` §10 is the authoritative status table, and the deck quotes only that one. This file is the plan: where we are, what blocks what, and what is stuck right now. If the two ever disagree, `SPEC.md` wins and this file gets fixed.
 
@@ -10,12 +10,12 @@ We build **one step at a time, in the `SPEC.md` §9 order**, with no parallel tr
 |---|---|---|---|---|---|
 | 1 | 12 Docker and mock mode | partial | direct to master (`f26d712`) | | full mock flow and `smoke.sh` (03, 06, 07, 08) |
 | 2 | 01 Auth and multi-tenancy | partial | #1 | | entries isolation (06), reminders isolation (09), webhook tenant matching (08) |
-| 3 | **11 Seed data** — next | not started | | | ledger history (06), verified/disputed (08), overdue reminder (09) |
-| 4 | 02 Input and STT | not started | | | the graph entry point (03) |
+| 3 | 11 Seed data | partial | `feat/11-seed-data` (number pending) | | verified/disputed (08), reminder rows (09), score check (10) |
+| 4 | **02 Input and STT** — next | not started | | | the graph entry point (03) |
 | 5 | 03 Intent and extraction | not started | | | customer resolution (04), dates (05), saving entries (06) |
 | 6 | 04 Customer resolution | not started | | | none |
 | 7 | 05 Date resolution | not started | | | none |
-| 8 | 06 Ledger, payments, undo | not started | | | correction WhatsApp message (08) |
+| 8 | 06 Ledger, payments, undo | partial | #4 (core; built ahead of its §9 turn, before 02–05) | | utterance undo/correct (03), correction WhatsApp message (08), Undo button (02/03) |
 | 9 | 07 Queries and summary | not started | | | reliability badge (10) |
 | 10 | 08 WhatsApp confirmation | not started | | | none |
 | 11 | 09 Reminders and UPI link | not started | | | none |
@@ -30,7 +30,6 @@ In five places, a step needs something from a step that comes after it. Those st
 flowchart LR
     S11["3 · 11 Seed"] --> S02["4 · 02 Input"] --> S03["5 · 03 Extraction"] --> S04["6 · 04 Resolution"] --> S05["7 · 05 Dates"] --> S06["8 · 06 Ledger"] --> S07["9 · 07 Queries"] --> S08["10 · 08 WhatsApp"] --> S09["11 · 09 Reminders"] --> S10["12 · 10 Reliability"] --> S13["13 · 13 Multilingual"]
 
-    S06 -. "adds ledger history" .-> S11
     S08 -. "adds verified / disputed" .-> S11
     S09 -. "adds overdue reminder" .-> S11
     S03 -. "wires the input box" .-> S02
@@ -44,7 +43,7 @@ Solid arrows are the build order. Dashed arrows go back from the step that fills
 
 | Earlier step | What it can't finish yet | Built now as | Closed by |
 |---|---|---|---|
-| 11 Seed | ledger history, verified/disputed entries, the overdue reminder candidate | shops, customers and the seed framework; customer limits make the over-limit case possible | 06 adds history; 08 adds states; 09 adds the reminder candidate; 10 checks the reliability profiles |
+| 11 Seed | verified/disputed entries, the overdue reminder candidate | shops, customers, the scenario plan and the ledger history (written through the 06 services); customer limits make the over-limit case real | 08 adds states; 09 adds the reminder candidate; 10 checks the reliability profiles |
 | 02 Input | "reaches the agent graph" | input box and turn endpoint returning a stub reply | 03 replaces the stub with the graph |
 | 03 Extraction | resolving names, resolving dates, saving | extraction with pass-through stubs for those nodes | 04, 05 and 06 replace their own node |
 | 06 Ledger | the correction message to the customer after an undo | services return what was reversed | 08 sends the message |

@@ -15,6 +15,7 @@ from app.services.ledger import MAX_ENTRY_PAISE, MAX_ITEMS, LedgerAction, LineIt
 from app.validation import (
     MAX_EMAIL_LENGTH,
     clean_name,
+    normalize_area,
     normalize_email,
     normalize_upi_id,
     normalize_whatsapp_number,
@@ -31,6 +32,7 @@ UpiId = Annotated[str | None, Field(max_length=300), AfterValidator(normalize_up
 WhatsappNumber = Annotated[
     str | None, Field(max_length=40), AfterValidator(normalize_whatsapp_number)
 ]
+Area = Annotated[str | None, Field(max_length=200), AfterValidator(normalize_area)]
 Paise = Annotated[int, Field(ge=0, le=MAX_LIMIT_PAISE, strict=True)]
 
 
@@ -89,6 +91,7 @@ class ShopOut(BaseModel):
 
 class CustomerCreateIn(RequestModel):
     name: Name
+    area: Area = None
     whatsapp_number: WhatsappNumber = None
     preferred_language: Language | None = None
     credit_limit_paise: Paise | None = None
@@ -98,6 +101,7 @@ class CustomerPatchIn(RequestModel):
     """Only the fields sent are changed; ``null`` clears the optional ones."""
 
     name: Name | None = None
+    area: Area = None
     whatsapp_number: WhatsappNumber = None
     preferred_language: Language | None = None
     credit_limit_paise: Paise | None = None
@@ -106,6 +110,7 @@ class CustomerPatchIn(RequestModel):
 class CustomerOut(BaseModel):
     id: uuid.UUID
     name: str
+    area: str | None
     whatsapp_number: str | None
     preferred_language: Language | None
     # The customer's language, or the shop's when the customer has none.
@@ -118,12 +123,33 @@ class CustomerOut(BaseModel):
         return cls(
             id=customer.id,
             name=customer.name,
+            area=customer.area,
             whatsapp_number=customer.whatsapp_number,
             preferred_language=customer.preferred_language,
             effective_language=customer.preferred_language or shop.preferred_language,
             credit_limit_paise=customer.credit_limit_paise,
             created_at=customer.created_at,
         )
+
+
+class CustomerSummaryOut(BaseModel):
+    """One row of the read-only customers page. Every number is computed by the backend
+    (``settle()``); the web page only formats it. The WhatsApp number itself is not sent."""
+
+    id: uuid.UUID
+    name: str
+    area: str | None
+    preferred_language: Language | None
+    effective_language: Language
+    # Positive: the customer owes. Negative: an advance (= -credit_paise).
+    balance_paise: int
+    outstanding_paise: int
+    credit_paise: int
+    # The customer's own limit, or the shop default.
+    credit_limit_paise: int
+    limit_is_default: bool
+    over_limit: bool  # balance strictly above the limit
+    has_whatsapp: bool
 
 
 # --------------------------------------------------------------------------- ledger

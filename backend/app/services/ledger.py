@@ -179,6 +179,16 @@ def balance_for(db: Session, customer_id: uuid.UUID) -> Settlement:
     return settle(customer_entries(db, customer_id))
 
 
+def balances_for_all(db: Session) -> dict[uuid.UUID, Settlement]:
+    """Every customer's settlement in one query: ``{customer id: Settlement}``. Customers with
+    no entries are absent (their ledger is ``settle([])``). Same ``settle()`` as ``balance_for``."""
+    _require_scope(db)
+    by_customer: dict[uuid.UUID, list[Entry]] = {}
+    for entry in db.scalars(select(Entry).order_by(*ENTRY_ORDER)):
+        by_customer.setdefault(entry.customer_id, []).append(entry)
+    return {customer_id: settle(rows) for customer_id, rows in by_customer.items()}
+
+
 def _result(
     db: Session,
     action: LedgerAction,
@@ -342,6 +352,14 @@ def _check_reversible(db: Session, target: Entry) -> None:
         raise CannotReverseError("entry is already reversed")
 
 
+def _reversal_time(created_at: datetime | None, target: Entry) -> datetime:
+    """When a reversal happens: now, or a trusted timestamp that is not before its target."""
+    at = _validate_at(created_at)
+    if created_at is not None and at < target.created_at:
+        raise InvalidEntryError("a reversal cannot be dated before the entry it reverses")
+    return at
+
+
 def _last_original(db: Session) -> Entry | None:
     """The shop's latest entry that is not a reversal and not already reversed."""
     reversal = aliased(Entry)
@@ -362,12 +380,19 @@ def reverse_entry(
     note: str | None = None,
     source: EntrySource = EntrySource.API,
     turn_id: uuid.UUID | None = None,
+    created_at: datetime | None = None,
 ) -> LedgerResult:
-    """Cancel one entry with a reversal (the Undo button on a reply card)."""
+    """Cancel one entry with a reversal (the Undo button on a reply card). ``created_at``
+    defaults to now; pass it only from trusted code (seed history), never before the entry."""
     target = get_entry(db, entry_id)
     _check_reversible(db, target)
     reversal = _reversal_of(
-        target, raw_text=raw_text, note=note, source=source, turn_id=turn_id, created_at=utcnow()
+        target,
+        raw_text=raw_text,
+        note=note,
+        source=source,
+        turn_id=turn_id,
+        created_at=_reversal_time(created_at, target),
     )
     db.add(reversal)
     return _result(db, LedgerAction.REVERSE, target.customer_id, [reversal], target)
@@ -399,11 +424,13 @@ def correct_last(
     raw_text: str | None = None,
     source: EntrySource = EntrySource.TEXT,
     turn_id: uuid.UUID | None = None,
+    created_at: datetime | None = None,
 ) -> LedgerResult:
     """Correct ("Nahi nahi, 540 tha"): reverse the latest entry in effect and add a replacement of
     the same kind and customer with the new amount. The replacement copies items, promise
     and turn from the original, points at it with ``replaces_entry_id``, and keeps the
-    correction's ``raw_text``. Both new rows share one timestamp; the reversal sorts first."""
+    correction's ``raw_text``. Both new rows share one timestamp; the reversal sorts first.
+    ``created_at`` defaults to now; pass it only from trusted code (seed history)."""
     _require_scope(db)
     amount = _validate_amount(new_amount_paise)
     target = _last_original(db)
@@ -411,7 +438,7 @@ def correct_last(
         raise NothingToUndoError("nothing to correct")
     if amount == target.amount_paise:
         raise InvalidEntryError("the corrected amount is the same as the entry's amount")
-    now = utcnow()
+    now = _reversal_time(created_at, target)
     reversal = _reversal_of(
         target, raw_text=raw_text, note=None, source=source, turn_id=turn_id, created_at=now
     )

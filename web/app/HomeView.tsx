@@ -29,9 +29,13 @@ export function HomeView() {
             · default credit limit {formatINR(shop.default_credit_limit_paise)}
           </p>
           <p className="muted">
-            Signed in. The udhaar input, ledger and WhatsApp features are not built yet.
+            Signed in. The udhaar input and WhatsApp features are not built yet; the demo
+            customers and their balances are on the Customers page.
           </p>
           <p className="row-start">
+            <Link href="/customers" className="button">
+              Customers
+            </Link>
             <Link href="/profile" className="button">
               Profile
             </Link>

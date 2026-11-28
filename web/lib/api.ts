@@ -10,6 +10,10 @@ export const LANGUAGES: ReadonlyArray<{ value: Language; label: string }> = [
   { value: "gujarati", label: "ગુજરાતી · Gujarati" },
 ];
 
+export function languageLabel(language: Language): string {
+  return LANGUAGES.find((l) => l.value === language)?.label ?? language;
+}
+
 /** Shape of the backend ShopOut (backend/app/api/schemas.py). */
 export interface Shop {
   id: string;
@@ -21,6 +25,22 @@ export interface Shop {
   default_credit_limit_paise: number;
   timezone: string;
   created_at: string;
+}
+
+/** Shape of the backend CustomerSummaryOut. Every number is computed by the backend. */
+export interface CustomerSummary {
+  id: string;
+  name: string;
+  area: string | null;
+  preferred_language: Language | null;
+  effective_language: Language;
+  balance_paise: number;
+  outstanding_paise: number;
+  credit_paise: number;
+  credit_limit_paise: number;
+  limit_is_default: boolean;
+  over_limit: boolean;
+  has_whatsapp: boolean;
 }
 
 export type ApiResult<T> =

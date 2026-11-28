@@ -73,3 +73,18 @@ def clean_name(raw: str, *, max_length: int = 100) -> str:
     if len(value) > max_length:
         raise ValueError(f"must be at most {max_length} characters")
     return value
+
+
+MAX_AREA_LENGTH = 60
+
+
+def normalize_area(raw: str | None) -> str | None:
+    """Trim and collapse whitespace; blank means "no area". At most 60 characters."""
+    if raw is None:
+        return None
+    value = " ".join(raw.split())
+    if not value:
+        return None
+    if len(value) > MAX_AREA_LENGTH:
+        raise ValueError(f"must be at most {MAX_AREA_LENGTH} characters")
+    return value

@@ -37,12 +37,13 @@ Every function takes a session **scoped to one shop** (`TenantDb`, or `shop_scop
 |---|---|
 | `record_udhaar(db, customer_id, amount_paise, *, items, promise_date, promise_phrase, raw_text, note, source, turn_id, seq_in_turn, created_at)` | 1 udhaar |
 | `record_payment(db, customer_id, amount_paise, *, items, raw_text, note, source, turn_id, seq_in_turn, created_at)` | 1 payment |
-| `reverse_entry(db, entry_id, *, raw_text, note, source, turn_id)` | 1 reversal (the Undo button) |
+| `reverse_entry(db, entry_id, *, raw_text, note, source, turn_id, created_at)` | 1 reversal (the Undo button) |
 | `undo_last(db, *, raw_text, source, turn_id)` | 1 reversal of the shop's latest entry that is neither a reversal nor already reversed |
-| `correct_last(db, new_amount_paise, *, raw_text, source, turn_id)` | a reversal of that same entry, plus a replacement of the same kind and customer (with items, promise and `turn_id` copied, and `replaces_entry_id` set) |
+| `correct_last(db, new_amount_paise, *, raw_text, source, turn_id, created_at)` | a reversal of that same entry, plus a replacement of the same kind and customer (with items, promise and `turn_id` copied, and `replaces_entry_id` set) |
 | `balance_for(db, customer_id)` → `Settlement` | nothing |
+| `balances_for_all(db)` → `{customer_id: Settlement}` | nothing (one query; customers with no entries are absent) |
 
-Pass `created_at` only from trusted code: seed history, or one timestamp shared by a whole turn.
+Pass `created_at` only from trusted code: seed history, or one timestamp shared by a whole turn. For `reverse_entry` and `correct_last` it must not be before the entry being reversed.
 
 Each mutating call returns `LedgerResult(action, customer_id, created, reversed_entry, settlement)`:
 - `created` lists every entry the call wrote.
@@ -78,4 +79,5 @@ After `undo_last`, `reverse_entry` or `correct_last`, check `result.reversed_ent
 - `GET /api/entries?customer_id=&limit=` returns entries newest first, including reversals, `reversed_by_entry_id` and `effect_paise`. `GET /api/entries/{id}` returns one entry.
 - `POST /api/entries/{id}/reverse`, `POST /api/entries/undo-last` and `POST /api/entries/correct-last {amount_paise}` return `{action, created, reversed_entry, balance}`.
 - `GET /api/customers/{id}/balance` returns the balance, credit, open udhaar and the last 5 entries.
+- `GET /api/customers/summary` returns every customer of the shop with `balance_paise`, `outstanding_paise`, `credit_paise`, the effective `credit_limit_paise` and an `over_limit` flag (balance strictly above the limit), all from `settle()`. The WhatsApp number is reduced to `has_whatsapp`.
 - There are no PATCH, PUT or DELETE routes. Another shop's IDs get 404 and nothing is written.
