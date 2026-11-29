@@ -85,9 +85,11 @@ def _promise_text(language: Language, fact: SavedFact) -> str:
     return messages.message(messages.PROMISE_NO_DATE, language, phrase=phrase)
 
 
-def _saved_text(language: Language, saved: list[SavedFact]) -> str:
+def _saved_text(language: Language, saved: list[SavedFact], over_limit: list[dict[str, Any]] | None) -> str:
     lines: list[str] = []
     last_index = {fact["customer_id"]: n for n, fact in enumerate(saved)}
+    over_limit_map = {w["entry_index"]: w for w in (over_limit or [])}
+    
     for n, fact in enumerate(saved):
         code = messages.SAVED_PAYMENT if fact["kind"] == "payment" else messages.SAVED_UDHAAR
         name = display(fact["customer_name"], fact.get("customer_area"))
@@ -96,6 +98,17 @@ def _saved_text(language: Language, saved: list[SavedFact]) -> str:
             line += " " + _promise_text(language, fact)
         if last_index[fact["customer_id"]] == n:  # the balance once, after their last entry
             line += " " + balance_sentence(language, fact["balance_paise"])
+        
+        # Add over-limit warning if this entry exceeded the limit
+        if n in over_limit_map:
+            warning = over_limit_map[n]
+            line += " " + messages.message(
+                messages.OVER_LIMIT_WARNING,
+                language,
+                limit=format_inr(warning["limit_paise"]),
+                balance=format_inr(warning["new_balance_paise"]),
+            )
+        
         lines.append(line)
     return "\n".join(lines)
 
@@ -410,7 +423,8 @@ def compose(state: TurnState) -> tuple[str, list[dict[str, Any]]]:
     created = state.get("created", [])
     if outcome == "saved":
         saved = state.get("saved", [])
-        text = _saved_text(language, saved)
+        over_limit = state.get("over_limit_entries")
+        text = _saved_text(language, saved, over_limit)
         if created:
             text = _created_text(language, created) + "\n" + text
         return text, _created_cards(created) + _saved_cards(saved)
@@ -434,6 +448,10 @@ def compose(state: TurnState) -> tuple[str, list[dict[str, Any]]]:
     if outcome == "correct_same":
         amount = format_inr(state.get("same_amount_paise") or 0)
         return messages.message(messages.CORRECT_SAME, language, amount=amount), []
+    if outcome == "limit_set":
+        name = state.get("limit_set_customer_name") or ""
+        limit = format_inr(state.get("limit_set_amount_paise") or 0)
+        return messages.message(messages.LIMIT_SET, language, name=name, limit=limit), []
     return messages.message(SIMPLE.get(outcome, messages.UNKNOWN_REPLY), language), []
 
 

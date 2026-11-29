@@ -109,6 +109,9 @@ SUMMARY_NET_DOWN: Final = "summary_net_down"
 SUMMARY_NET_ZERO: Final = "summary_net_zero"
 SUMMARY_TOTALS: Final = "summary_totals"
 SUMMARY_CREDIT: Final = "summary_credit"
+# Feature 10: credit limit warnings and set_limit replies.
+LIMIT_SET: Final = "limit_set"
+OVER_LIMIT_WARNING: Final = "over_limit_warning"
 # WhatsApp messages to customers (feature 08). Sent in the customer's language (their own,
 # else the shop's). Amounts and balances arrive formatted (numbers.format_inr) and come from
 # settle(); dates are "28 Nov, Sat" (dates.format_promise_date). Feature 13 adds LLM phrasing.
@@ -722,6 +725,18 @@ CATALOGUE: Final[dict[str, dict[Language, str]]] = {
         Language.HINDI: "एडवांस जमा {credit}।",
         Language.MARATHI: "आगाऊ जमा {credit}.",
         Language.GUJARATI: "એડવાન્સ જમા {credit}.",
+    },
+    LIMIT_SET: {
+        Language.HINGLISH: "{name} ki limit {limit} set kar di.",
+        Language.HINDI: "{name} की लिमिट {limit} सेट कर दी।",
+        Language.MARATHI: "{name} ची मर्यादा {limit} सेट केली.",
+        Language.GUJARATI: "{name} ની મર્યાદા {limit} સેટ કરી.",
+    },
+    OVER_LIMIT_WARNING: {
+        Language.HINGLISH: "Limit {limit} paar. Abhi {balance}.",
+        Language.HINDI: "लिमिट {limit} पार। अभी {balance}।",
+        Language.MARATHI: "मर्यादा {limit} ओलांडली. आता {balance}.",
+        Language.GUJARATI: "મર્યાદા {limit} પાર. હમણાં {balance}.",
     },
     WA_CONFIRM_UDHAAR: {
         Language.HINGLISH: (

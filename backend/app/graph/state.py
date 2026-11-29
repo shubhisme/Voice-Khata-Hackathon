@@ -57,7 +57,6 @@ QUERY_INTENTS: frozenset[str] = frozenset({"query_balance", "query_list", "daily
 # Classified honestly, answered with "arrives in step NN", nothing written.
 NOT_YET_INTENTS: dict[str, str] = {
     "send_reminder": "09",
-    "set_limit": "10",
 }
 # Feature 07: the lists a query_list can ask for. Default: top_owed.
 ListKind = Literal["top_owed", "overdue", "recent_paid"]
@@ -88,6 +87,8 @@ Outcome = Literal[
     "balance",
     "customer_list",
     "summary",
+    # Feature 10: credit limit set.
+    "limit_set",
 ]
 # matched: one customer. ambiguous: "which one?" (or "did you mean ...?" for one candidate).
 # unknown: nobody, so the graph asks "Naya customer banayein?"; new: the shopkeeper said
@@ -231,6 +232,17 @@ class TurnState(TypedDict, total=False):
     # (JSON form of app.services.reports results, built by app.nodes.answer_query).
     list_kind: ListKind | None
     report: dict[str, Any] | None
+    # Feature 10: credit limit warnings (entry_index, limit_paise, new_balance_paise, customer_name).
+    over_limit_entries: list[dict[str, Any]] | None
+    # Feature 10: set_limit intent state.
+    limit_customer_as_spoken: str | None
+    limit_amount_paise: int | None
+    limit_customer_id: str | None
+    limit_customer_name: str | None
+    limit_resolution: Resolution | None
+    limit_candidate_ids: list[str] | None
+    limit_set_customer_name: str | None
+    limit_set_amount_paise: int | None
     reply_text: str
     cards: list[dict[str, Any]]
 

@@ -97,16 +97,30 @@ def answer_balance(state: TurnState, runtime: Runtime[TurnContext]) -> dict[str,
         names = [e.customer_as_spoken or "" for e in entries]
         return {"outcome": "not_found", "not_found": names}
     db = runtime.context.db
-    report = reports.customer_balance(db, target.customer_id, today=_today(runtime))
+    today = _today(runtime)
+    report = reports.customer_balance(db, target.customer_id, today=today)
     data = balance_json(report, aliases.roster(db))
     # Feature 08: ticks and flags from the confirmation events, and a delivery warning.
     states = confirmations.states_for(db, [line.entry_id for line in report.last_entries])
     for line in data["last_entries"]:
-        state = states.get(uuid.UUID(line["entry_id"]))
-        line["confirmation"] = state.value if state is not None else None
+        state_val = states.get(uuid.UUID(line["entry_id"]))
+        line["confirmation"] = state_val.value if state_val is not None else None
     data["whatsapp_undeliverable_reason"] = confirmations.latest_undeliverable_reason(
         db, target.customer_id
     )
+    # Feature 10: reliability score and badge.
+    from app.services import reliability
+    rel_score = reliability.customer_reliability(db, target.customer_id, today=today)
+    data["reliability"] = {
+        "score": rel_score.score,
+        "badge": rel_score.badge.value,
+        "settled_on_time_count": rel_score.settled_on_time_count,
+        "settled_late_count": rel_score.settled_late_count,
+        "average_days_late": rel_score.average_days_late,
+        "currently_overdue_paise": rel_score.currently_overdue_paise,
+        "dispute_count": rel_score.dispute_count,
+        "suggested_limit_paise": rel_score.suggested_limit_paise,
+    }
     return {"outcome": "balance", "report": data}
 
 
