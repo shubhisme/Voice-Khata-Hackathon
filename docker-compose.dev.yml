@@ -10,6 +10,10 @@
 # Your local web/.env.local or terminal should then use:
 #   API_INTERNAL_URL=http://localhost:8000  (web)
 #   DATABASE_URL=postgresql+psycopg://voicekhata:voicekhata@localhost:5432/voicekhata  (worker)
+#
+# SECURITY: The database port IS published (localhost:5432) for local access.
+# To change credentials, copy .env.dev.example to .env and edit POSTGRES_USER/POSTGRES_PASSWORD.
+# Never use the defaults in production!
 
 x-backend-env: &backend-env
   MOCK_MODE: ${MOCK_MODE:-}
@@ -23,8 +27,8 @@ x-backend-env: &backend-env
   NGROK_API_URL: ${NGROK_API_URL:-http://ngrok:4040}
   INDIC_STT_URL: ${INDIC_STT_URL:-}
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
-  # ⚠️ CHANGE APP_SECRET IN PRODUCTION - this is intentionally insecure for local dev
-  DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://voicekhata:voicekhata@db:5432/voicekhata}
+  # Use environment variables with defaults for dev-only setup
+  DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-voicekhata}:${POSTGRES_PASSWORD:-voicekhata}@db:5432/${POSTGRES_DB:-voicekhata}}
   APP_SECRET: ${APP_SECRET:-dev-only-insecure-secret-change-me}
   SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-168}
   SEED_DEMO: ${SEED_DEMO:-true}
@@ -36,12 +40,12 @@ services:
   db:
     image: postgres:16.16-alpine
     environment:
-      # ⚠️ DEV-ONLY INSECURE CREDENTIALS ⚠️
-      # These hardcoded credentials are for local development only.
-      # Production deployments MUST use proper secrets management.
-      POSTGRES_USER: voicekhata
-      POSTGRES_PASSWORD: voicekhata
-      POSTGRES_DB: voicekhata
+      # ⚠️ DEV-ONLY CREDENTIALS ⚠️
+      # Port 5432 is published for local web/worker development.
+      # Override with .env file for better security.
+      POSTGRES_USER: ${POSTGRES_USER:-voicekhata}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-voicekhata}
+      POSTGRES_DB: ${POSTGRES_DB:-voicekhata}
     volumes:
       - db-data-dev:/var/lib/postgresql/data
     ports:

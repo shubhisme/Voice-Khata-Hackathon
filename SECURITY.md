@@ -2,17 +2,37 @@
 
 ## Development Credentials
 
-The `docker-compose.yml` and `docker-compose.dev.yml` files contain **intentionally insecure** hardcoded credentials for local development:
+The Docker Compose files contain **intentionally simple** default credentials for local development:
 
-- **Database**: `voicekhata:voicekhata`
+### docker-compose.yml (Main)
+- **Database**: `voicekhata:voicekhata` (port NOT published - only accessible within Docker network)
 - **APP_SECRET**: `dev-only-insecure-secret-change-me`
 
-These are **safe for local development** because:
+These are **safe** because the database port is not exposed to the host.
 
-1. ✅ The database port is **not published** in the main compose file (only accessible within Docker's internal network)
-2. ✅ They are clearly marked as insecure with warning comments
-3. ✅ The README and .env.example document that these must be changed for production
-4. ✅ They are explicitly listed in `.gitguardian.yaml` as dev-only
+### docker-compose.dev.yml (Dev Only)
+- **Database**: Uses `${POSTGRES_USER:-voicekhata}` etc. with defaults
+- Port **5432 IS published** to localhost for local web/worker development
+
+⚠️ **More exposed than main compose**, but still acceptable for local dev because:
+
+1. ✅ Only accessible on `localhost` (not network-exposed)
+2. ✅ Uses environment variables (can override via `.env`)
+3. ✅ Clearly documented with security warnings
+4. ✅ Separate `.env.dev.example` shows how to change credentials
+
+**To change dev credentials:**
+```bash
+# Copy the dev example
+cp .env.dev.example .env
+
+# Edit the file
+nano .env
+
+# Set your own credentials
+POSTGRES_USER=mydevuser
+POSTGRES_PASSWORD=mydevpassword
+```
 
 ## Production Deployment
 
