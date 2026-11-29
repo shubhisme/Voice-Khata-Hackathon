@@ -30,6 +30,7 @@ from app.models.entry import (
     EntrySource,
     entry_order_key,
 )
+from app.models.reminder import Reminder, ReminderStatus, ReminderTone
 from app.models.shop import Shop
 
 __all__ = [
@@ -48,6 +49,9 @@ __all__ = [
     "EntryKind",
     "EntrySource",
     "Language",
+    "Reminder",
+    "ReminderStatus",
+    "ReminderTone",
     "Shop",
     "ShopScoped",
     "UTCDateTime",

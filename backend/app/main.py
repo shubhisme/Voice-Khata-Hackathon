@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import auth, customers, entries, health, shop, status, turn
+from app.api import auth, customers, entries, health, pay, shop, status, turn
 from app.api.csrf import require_json_for_writes
 from app.config import get_settings
 from app.graph.checkpointer import open_checkpointer
@@ -23,6 +23,7 @@ PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/status"),
         ("POST", "/api/auth/signup"),
         ("POST", "/api/auth/login"),
+        ("GET", "/api/pay/{shop_id}/{customer_id}/{amount_paise}/{signature}"),
     }
 )
 
@@ -62,6 +63,7 @@ def create_app() -> FastAPI:
     app.include_router(customers.router)
     app.include_router(entries.router)
     app.include_router(turn.router)
+    app.include_router(pay.router)
     return app
 
 
