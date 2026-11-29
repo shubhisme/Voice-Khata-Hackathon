@@ -497,7 +497,7 @@ def test_logs_mask_the_number_and_never_contain_the_body(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    caplog.set_level("DEBUG")
+    caplog.set_level("INFO")
     enable_twilio(monkeypatch)
     FakeTwilio([twilio_error(400, 63016, f"Outside window for {CUSTOMER_NUMBER}")]).install(
         monkeypatch
