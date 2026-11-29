@@ -13,9 +13,9 @@ We build **one step at a time, in the `SPEC.md` §9 order**, with no parallel tr
 | 3 | 11 Seed data | partial | #5 | | verified/disputed (08), reminder rows (09), score check (10) |
 | 4 | 02 Input and STT | partial | #6 | | the graph entry point (03) |
 | 5 | 03 Intent and extraction | partial | `feat/03-intent-extraction` (number pending) | | real customer resolution (04), dates (05), credit check (10), notify (08), queries (07) |
-| 6 | 04 Customer resolution | not started | | | none |
+| 6 | 04 Customer resolution | partial | | | alias storage on clarification (03), new customer flow (04/08), clarification messages (03/07) |
 | 7 | 05 Date resolution | not started | | | none |
-| 8 | 06 Ledger, payments, undo | partial | #4 (core; built ahead of its §9 turn, before 02–05) | | correction WhatsApp message (08) |
+| 8 | 06 Ledger, payments, undo | partial | #4 (core; built ahead of its §9 turn, before 02–05) | | correction WhatsApp message (08); comprehensive acceptance tests added |
 | 9 | 07 Queries and summary | not started | | | reliability badge (10) |
 | 10 | 08 WhatsApp confirmation | not started | | | none |
 | 11 | 09 Reminders and UPI link | not started | | | none |

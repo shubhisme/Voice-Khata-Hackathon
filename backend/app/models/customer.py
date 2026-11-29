@@ -9,6 +9,7 @@ import uuid
 from datetime import datetime
 
 import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, Language, ShopScoped, UTCDateTime, language_type, utcnow
@@ -38,6 +39,11 @@ class Customer(ShopScoped, Base):
     preferred_language: Mapped[Language | None] = mapped_column(language_type("preferred_language"))
     # NULL means "use the shop's default limit".
     credit_limit_paise: Mapped[int | None] = mapped_column(sa.BigInteger)
+    # JSON array of confirmed alternative names (feature 04 learns them from clarifications).
+    # NULL treated as empty list. JSONB on Postgres (GIN indexed), JSON text on SQLite.
+    aliases: Mapped[list[str] | None] = mapped_column(
+        postgresql.JSONB(astext_type=sa.Text()).with_variant(sa.JSON(), "sqlite")
+    )
     # Set only by the demo seed (feature 11) so re-runs never duplicate a customer, even one
     # the shop renamed. Real customers leave it NULL. Never exposed to clients.
     seed_key: Mapped[str | None] = mapped_column(sa.String(40))
