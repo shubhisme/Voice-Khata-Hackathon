@@ -2,7 +2,7 @@
 number 98765 43210".
 
 ``extract_customer`` reads the name (required), the area and the number (both optional):
-with the rules in mock mode, with the LLM (``extract_v2``) in real mode, and every LLM
+with the rules in mock mode, with the LLM (``extract_v3``) in real mode, and every LLM
 value is checked in code (the name and area must occur in the utterance, the number is
 always read from the utterance by code). ``clarify_add_customer`` asks when the number is
 not a valid WhatsApp number, or when the name is already a confident match for a customer

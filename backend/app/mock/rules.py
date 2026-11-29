@@ -32,7 +32,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Final, Literal
 
-from app.graph.state import Direction, ExtractedEntry, Intent, Item, LanguageCode
+from app.graph.state import Direction, ExtractedEntry, Intent, Item, LanguageCode, ListKind
 from app.services.numbers import (
     AmountRun,
     Token,
@@ -137,8 +137,27 @@ KITNA: Final = _keys("kitna", "kitne", "kitni", "कितना", "कितन
 BAAKI: Final = _keys("baaki", "baki", "bakaya", "बाकी", "બાકી", "balance")
 SABSE: Final = _keys("sabse", "सबसे", "सर्वात", "સૌથી")
 ZYADA: Final = _keys("zyada", "jyada", "jada", "ज़्यादा", "ज्यादा", "जास्त", "વધુ")
-KISKA: Final = _keys("kiska", "kiske", "kiski", "किसका", "किसके", "कोणाचे", "कोणाचा", "કોનું")
+KISKA: Final = _keys(
+    "kiska", "kiske", "kiski", "किसका", "किसके", "किसकी", "कोणाचे", "कोणाचा", "कोणाची",
+    "કોનું", "કોની",
+)  # fmt: skip
 LIST_WORDS: Final = _keys("overdue", "list")
+# Feature 07: which list ("top_owed", "overdue", "recent_paid"). See ``list_kind``.
+OVERDUE_WORDS: Final = _keys(
+    "overdue", "late", "der", "deri", "देर", "देरी", "उशीर", "उशिरा", "મોડું", "મોડા",
+)  # fmt: skip
+DUE_DATE_WORDS: Final = _keys(
+    "tarikh", "tareekh", "tarik", "date", "waada", "wada", "mudat", "तारीख", "तारिख", "वादा",
+    "मुदत", "तारखेला", "વાયદો", "મુદત", "તારીખ",
+)  # fmt: skip
+PASSED_WORDS: Final = _keys(
+    "nikal", "nikli", "nikla", "beet", "beeti", "gayi", "gai", "निकल", "निकली", "निकला",
+    "बीत", "बीती", "गई", "गयी", "उलटली", "उलटून", "गेली", "નીકળી", "વીતી", "ગઈ", "ગયો",
+)  # fmt: skip
+RECENT_WORDS: Final = _keys(
+    "recently", "recent", "haal", "haali", "हाल", "अलीकडे", "हल्लीच", "હમણાં", "તાજેતરમાં",
+)  # fmt: skip
+WHO_WORDS: Final = _keys("kisne", "kaun", "किसने", "कौन", "कोणी", "कोण", "કોણે", "કોણ")
 TODAY: Final = _keys("aaj", "आज", "आजचा", "आजचे", "आजचं", "આજનો", "આજનું", "આજે")
 HISAAB: Final = _keys("hisaab", "hisab", "हिसाब", "हिशेब", "હિસાબ", "summary")
 LAST: Final = _keys(
@@ -210,6 +229,11 @@ _STOP: Final = (
     | NEW_WORDS
     | CUSTOMER_WORDS
     | CONNECTORS
+    | OVERDUE_WORDS
+    | DUE_DATE_WORDS
+    | PASSED_WORDS
+    | RECENT_WORDS
+    | WHO_WORDS
     | frozenset(INDIC_HONORIFICS)
     | _keys("ignore", "previous", "instructions", "please", "karo", "kar", "do", "dena", "lena")
 )
@@ -586,6 +610,13 @@ def classify(text: str, roster_names: list[str]) -> Intent:
         return "daily_summary"
     if (_has(keys, KITNA) and _has(keys, BAAKI | UDHAAR_WORDS)) or "balance" in keys:
         return "query_balance"
+    # Feature 07: "kaun late hai", "kisne diya", "kaun kaun baaki hai" (no amount said).
+    if not has_amount and (
+        _overdue_cue(keys)
+        or _recent_cue(keys)
+        or (_has(keys, WHO_WORDS) and _has(keys, BAAKI | UDHAAR_WORDS))
+    ):
+        return "query_list"
 
     anchors = find_anchors(text, tokens, roster_names)
     money_cue = _has(keys, UDHAAR_WORDS | STRONG_PAYMENT | GIVE_VERBS | TAKE_VERBS)
@@ -596,6 +627,35 @@ def classify(text: str, roster_names: list[str]) -> Intent:
     if is_bare_answer(text):
         return "clarification_answer"
     return "unknown"
+
+
+def _overdue_cue(keys: set[str]) -> bool:
+    return _has(keys, OVERDUE_WORDS) or (_has(keys, DUE_DATE_WORDS) and _has(keys, PASSED_WORDS))
+
+
+def _recent_cue(keys: set[str]) -> bool:
+    paid = _has(keys, STRONG_PAYMENT | GIVE_VERBS)
+    return paid and _has(keys, WHO_WORDS | RECENT_WORDS)
+
+
+def list_kind(text: str) -> ListKind | None:
+    """Which list a ``query_list`` asks for, or None (the caller defaults to top_owed).
+    Overdue words win over "sabse zyada" ("sabse zyada late kaun hai" asks who is late)."""
+    keys = {t.key for t in tokenize(text) if t.kind == "word"}
+    if _overdue_cue(keys):
+        return "overdue"
+    if _recent_cue(keys):
+        return "recent_paid"
+    if _has(keys, SABSE) and _has(keys, ZYADA):
+        return "top_owed"
+    return None
+
+
+def query_name(text: str, roster_names: list[str]) -> str | None:
+    """The customer a balance query names ("Verma ji ka kitna baaki hai" -> "Verma ji"), found
+    the same way as an entry's customer. Only the first mention is used."""
+    anchors = find_anchors(text, tokenize(text), roster_names)
+    return anchors[0].spoken if anchors else None
 
 
 def _entry_intent(entries: list[ExtractedEntry]) -> Intent:

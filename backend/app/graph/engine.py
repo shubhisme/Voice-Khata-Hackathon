@@ -15,7 +15,8 @@ For each message:
 Transaction: the graph's nodes only flush. After the graph returns, this commits if the
 turn wrote something (saved, undone, corrected, customer created) and rolls back otherwise,
 including on any error. A turn therefore saves all of its entries (and any customers and
-aliases it created) or none.
+aliases it created) or none. The query outcomes (feature 07: balance, customer_list,
+summary) are not in ``WRITES``: a question is always rolled back, never committed.
 """
 
 from __future__ import annotations

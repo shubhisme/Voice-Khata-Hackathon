@@ -9,7 +9,8 @@ WhatsApp, and followed up with polite reminders. See [SPEC.md](SPEC.md).
 > boots with no keys, lets a shop log in, and understands udhaar, payments, undo and
 > corrections typed into one box (mock rules by default, Groq when configured), saving them
 > to the ledger. Customer resolution (04) matches names across scripts and honorifics and
-> remembers aliases. Dates (05) are resolved in code (kal, parso, agle somvar, hafte bhar mein, mahine ke end tak; festivals and N-tarikh ask instead). Balance queries and summaries (07),
+> remembers aliases. Dates (05) are resolved in code (kal, parso, agle somvar, hafte bhar mein, mahine ke end tak; festivals and N-tarikh ask instead).
+> Balance questions, lists (top owed, overdue, recently paid) and "Aaj ka hisaab" (07, `partial`) are answered read-only from the ledger, with a big ₹ card (no reliability badge until 10; tests written, not run on the dev machine).
 > WhatsApp (08), reminders (09) and credit limits (10) are **not built yet**.
 > [SPEC.md](SPEC.md) §10 is the honest per-feature status.
 
@@ -181,9 +182,9 @@ classify_intent ─┬─ add_udhaar / record_payment ─> extract_entries ─> 
 
 **Stubbed for now, each replaced by its own step:**
 - **Credit check (10)** and **WhatsApp confirmation (08)** do nothing yet.
-- **Balance questions, lists and the daily summary (07), reminders (09), limits (10) and
-  adding customers (04)** are recognised and answered with "this arrives in step NN";
-  nothing is done.
+- **Reminders (09) and limits (10)** are recognised and answered with "this arrives in step
+  NN"; nothing is done. (Adding customers is real since 04, and balance questions, lists and
+  the daily summary since 07.)
 
 ## How names are matched
 

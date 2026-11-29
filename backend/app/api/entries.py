@@ -83,12 +83,8 @@ def _read(call: Callable[[], T]) -> T:
 
 
 def _effect(kind: EntryKind, amount: int, target_kind: EntryKind | None) -> int:
-    if kind is EntryKind.UDHAAR:
-        return amount
-    if kind is EntryKind.PAYMENT:
-        return -amount
     # A reversal undoes its target: minus an udhaar, plus a payment.
-    return -amount if target_kind is EntryKind.UDHAAR else amount
+    return ledger.effect_paise(kind, amount, target_kind)
 
 
 def _entries_out(db: Session, entries: Sequence[Entry]) -> list[EntryOut]:

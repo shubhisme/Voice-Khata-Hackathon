@@ -3,8 +3,8 @@
 Mock mode (and the real-mode fallback): ``app.mock.rules.extract``, where the number parser
 is the amount source.
 
-Real mode: Groq with structured output (``extract_v2``; v1 is kept for traceability), one
-retry, then the rules. Every
+Real mode: Groq with structured output (``extract_v3``; v1 and v2 are kept for
+traceability), one retry, then the rules. Every
 LLM entry is checked in code before it is used (``reconcile``):
 
 * the amount the LLM quotes (``amount_spoken``) must occur in the utterance, the number
@@ -32,7 +32,9 @@ from app.services.numbers import find_amount_runs, rupees_to_paise, tokenize
 
 logger = logging.getLogger("voicekhata.extract")
 
-EXTRACT_PROMPT = "extract_v2"  # feature 04 added new_customer; v1 stays for old traces
+# Feature 04 added new_customer (v2), feature 07 the query fields (v3). v1 and v2 stay
+# unchanged, so old replies can still be traced to the prompt that produced them.
+EXTRACT_PROMPT = "extract_v3"
 
 
 def _keys(text: str) -> list[str]:

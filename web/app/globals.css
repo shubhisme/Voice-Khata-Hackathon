@@ -466,6 +466,63 @@ button.primary {
   padding: 0.25rem 1rem;
 }
 
+/* Feature 07: balance, list and daily-summary cards. */
+.balance-big {
+  font-size: 2.25rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.balance-advance {
+  color: var(--real-fg, inherit);
+}
+
+.balance-lines {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.balance-lines li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.balance-line-amount {
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.balance-line-reversed {
+  opacity: 0.6;
+}
+
+.summary-totals {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+
+.summary-totals dt,
+.summary-totals dd {
+  margin: 0;
+}
+
+.summary-totals dd {
+  text-align: right;
+  font-weight: 600;
+}
+
+.summary-big {
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
 /* Feature 04: remembered spoken names on the customers page. */
 .alias-list {
   list-style: none;

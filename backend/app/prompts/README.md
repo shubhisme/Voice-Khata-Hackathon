@@ -8,7 +8,8 @@ to the exact prompt that produced it.
 |---|---|---|
 | `classify_v1.md` | `app.nodes.classify_intent` (real mode) | `now_ist`, `shop_language`, `roster` |
 | `extract_v1.md` | nothing since feature 04 (kept so old replies stay traceable) | `now_ist`, `shop_language`, `roster` |
-| `extract_v2.md` | `app.nodes.extract_entries` and `app.nodes.add_customer` (real mode); v1 plus `new_customer` (name, area, number) for the `add_customer` intent | `now_ist`, `shop_language`, `roster` |
+| `extract_v2.md` | nothing since feature 07 (kept for traceability); v1 plus `new_customer` (name, area, number) for the `add_customer` intent | `now_ist`, `shop_language`, `roster` |
+| `extract_v3.md` | `app.nodes.extract_entries`, `app.nodes.add_customer` and `app.nodes.extract_query` (real mode); v2 plus the query fields `query_customer_as_spoken` and `list_kind` (feature 07) | `now_ist`, `shop_language`, `roster` |
 | `user_message_v1.md` | both: wraps the shopkeeper's text as a delimited data block | `message` |
 
 Placeholders are written `{{name}}` and filled by `app.prompts.render` with plain string

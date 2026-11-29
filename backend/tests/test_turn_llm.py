@@ -229,8 +229,13 @@ def test_rules_fallback_also_covers_payments(world: World) -> None:
 def test_rules_fallback_covers_the_balance_query(world: World) -> None:
     turns = turns_with(world, FakeLlm(list(GARBAGE)))
     reply = turns.say("Sharma ji ka kitna baaki hai")
-    assert reply.status == "ok"  # understood by the rules; the answer itself is step 07
-    assert "07" in reply.reply_text
+    assert reply.status == "ok"  # understood and answered by the rules (feature 07)
+    [card] = reply.cards
+    assert card.type == "balance"
+    assert card.model_dump(mode="json")["customer_name"] == "Amit Sharma"
+    assert reply.reply_text == messages.message(
+        messages.QUERY_BALANCE_CLEAR, Language.MARATHI, name="Amit Sharma"
+    )
 
 
 @pytest.mark.parametrize("text", ["Aaj ka hisaab batao", "Pichla entry hatao", "kuch bhi"])

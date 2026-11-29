@@ -4,6 +4,10 @@ Deterministic templates from ``app.messages`` (unreviewed drafts in four languag
 with the customer's name (and area, when another customer shares a word of the name), the
 entry kind, the amount and the balance from ``settle()``. No LLM here; LLM-phrased replies
 are feature 13.
+
+Feature 07: the query outcomes (``balance``, ``customer_list``, ``summary``) are built from
+``state["report"]``, which ``app.nodes.answer_query`` read from ``app.services.reports``. This
+module only formats those numbers (``format_inr``); it computes none of them.
 """
 
 from __future__ import annotations
@@ -16,13 +20,22 @@ from langgraph.runtime import Runtime
 from app import messages
 from app.graph.state import (
     NOT_YET_INTENTS,
+    QUERY_INTENTS,
     CreatedFact,
     ReversalFact,
     SavedFact,
     TurnContext,
     TurnState,
 )
-from app.graph.turn import CustomerCreatedCard, EntryReversedCard, EntrySavedCard, UndoAction
+from app.graph.turn import (
+    BalanceCard,
+    CustomerCreatedCard,
+    CustomerListCard,
+    DailySummaryCard,
+    EntryReversedCard,
+    EntrySavedCard,
+    UndoAction,
+)
 from app.models import Language
 from app.services.dates import format_promise_date
 from app.services.numbers import format_inr
@@ -185,6 +198,191 @@ def _reversal_card(fact: ReversalFact) -> dict[str, Any]:
     ).model_dump(mode="json")
 
 
+# ------------------------------------------------------------------ feature 07 queries
+
+
+def _day_display(iso: str | None) -> str | None:
+    return format_promise_date(date.fromisoformat(iso)) if iso else None
+
+
+def _row_name(row: dict[str, Any]) -> str:
+    return display(row["customer_name"], row["customer_area"] if row["show_area"] else None)
+
+
+def _balance_text(language: Language, report: dict[str, Any]) -> str:
+    name = _row_name(report)
+    balance = report["balance_paise"]
+    if balance > 0:
+        text = messages.message(
+            messages.QUERY_BALANCE_DUE, language, name=name, balance=format_inr(balance)
+        )
+    elif balance < 0:
+        text = messages.message(
+            messages.QUERY_BALANCE_ADVANCE, language, name=name, balance=format_inr(-balance)
+        )
+    else:
+        text = messages.message(messages.QUERY_BALANCE_CLEAR, language, name=name)
+    if report["overdue"]:
+        text += " " + messages.message(
+            messages.QUERY_OVERDUE,
+            language,
+            amount=format_inr(report["overdue_paise"]),
+            days=str(report["days_late"]),
+        )
+    elif report["next_promise_date"]:
+        day = _day_display(report["next_promise_date"]) or ""
+        text += " " + messages.message(messages.QUERY_NEXT_PROMISE, language, date=day)
+    return text
+
+
+def _balance_card(report: dict[str, Any]) -> dict[str, Any]:
+    return BalanceCard.model_validate(
+        {
+            "customer_id": report["customer_id"],
+            "customer_name": report["customer_name"],
+            "customer_area": report["customer_area"],
+            "balance_paise": report["balance_paise"],
+            "outstanding_paise": report["outstanding_paise"],
+            "credit_paise": report["credit_paise"],
+            "next_promise_date": report["next_promise_date"],
+            "next_promise_date_display": _day_display(report["next_promise_date"]),
+            "overdue": report["overdue"],
+            "overdue_paise": report["overdue_paise"],
+            "days_late": report["days_late"],
+            "last_entries": [
+                {
+                    "entry_id": line["entry_id"],
+                    "kind": line["kind"],
+                    "amount_paise": line["amount_paise"],
+                    "effect_paise": line["effect_paise"],
+                    "day": line["day"],
+                    "day_display": _day_display(line["day"]),
+                    "reversed": line["reversed"],
+                    "items": line["items"],
+                }
+                for line in report["last_entries"]
+            ],
+            "reliability": None,  # feature 10
+        }
+    ).model_dump(mode="json")
+
+
+LIST_TEMPLATES: Final = {
+    "top_owed": (messages.LIST_TOP_OWED, messages.EMPTY_TOP_OWED),
+    "overdue": (messages.LIST_OVERDUE, messages.EMPTY_OVERDUE),
+    "recent_paid": (messages.LIST_RECENT_PAID, messages.EMPTY_RECENT_PAID),
+}
+
+
+def _rows_text(language: Language, kind: str, rows: list[dict[str, Any]]) -> str:
+    """ "1) Rakesh Sharma (Station Road) ₹1,250; 2) ..." with days late or the date."""
+    parts = []
+    for n, row in enumerate(rows, start=1):
+        part = f"{n}) {_row_name(row)} {format_inr(row['amount_paise'])}"
+        if kind == "overdue" and row["days_late"] is not None:
+            late = messages.message(messages.ROW_DAYS_LATE, language, days=str(row["days_late"]))
+            part += f" ({late})"
+        elif kind == "recent_paid" and row["day"]:
+            part += f" ({_day_display(row['day'])})"
+        parts.append(part)
+    return "; ".join(parts)
+
+
+def _list_text(language: Language, report: dict[str, Any]) -> str:
+    kind = report["kind"]
+    full, empty = LIST_TEMPLATES[kind]
+    if not report["rows"]:
+        return messages.message(empty, language)
+    return messages.message(full, language, rows=_rows_text(language, kind, report["rows"]))
+
+
+def _list_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [
+        {
+            "customer_id": row["customer_id"],
+            "customer_name": row["customer_name"],
+            "customer_area": row["customer_area"],
+            "amount_paise": row["amount_paise"],
+            "days_late": row["days_late"],
+            "day": row["day"],
+            "day_display": _day_display(row["day"]),
+        }
+        for row in rows
+    ]
+
+
+def _list_card(report: dict[str, Any]) -> dict[str, Any]:
+    return CustomerListCard.model_validate(
+        {"kind": report["kind"], "rows": _list_rows(report["rows"])}
+    ).model_dump(mode="json")
+
+
+def _summary_text(language: Language, report: dict[str, Any]) -> str:
+    given, returned = report["given_today_paise"], report["returned_today_paise"]
+    if given == 0 and returned == 0:
+        parts = [messages.message(messages.SUMMARY_QUIET, language)]
+    else:
+        parts = [
+            messages.message(
+                messages.SUMMARY_TODAY,
+                language,
+                given=format_inr(given),
+                returned=format_inr(returned),
+            )
+        ]
+        net = report["net_change_paise"]
+        if net > 0:
+            parts.append(messages.message(messages.SUMMARY_NET_UP, language, net=format_inr(net)))
+        elif net < 0:
+            parts.append(
+                messages.message(messages.SUMMARY_NET_DOWN, language, net=format_inr(-net))
+            )
+        else:
+            parts.append(messages.message(messages.SUMMARY_NET_ZERO, language))
+    outstanding = report["total_outstanding_paise"]
+    if outstanding > 0:
+        parts.append(
+            messages.message(messages.SUMMARY_TOTALS, language, outstanding=format_inr(outstanding))
+        )
+    else:
+        parts.append(messages.message(messages.EMPTY_TOP_OWED, language))
+    credit = report["total_credit_paise"]
+    if credit > 0:
+        parts.append(messages.message(messages.SUMMARY_CREDIT, language, credit=format_inr(credit)))
+    if report["top_pending"]:
+        rows = _rows_text(language, "top_owed", report["top_pending"])
+        parts.append(messages.message(messages.LIST_TOP_OWED, language, rows=rows))
+    return " ".join(parts)
+
+
+def _summary_card(report: dict[str, Any]) -> dict[str, Any]:
+    return DailySummaryCard.model_validate(
+        {
+            "day": report["day"],
+            "day_display": _day_display(report["day"]),
+            "given_today_paise": report["given_today_paise"],
+            "returned_today_paise": report["returned_today_paise"],
+            "net_change_paise": report["net_change_paise"],
+            "total_outstanding_paise": report["total_outstanding_paise"],
+            "total_credit_paise": report["total_credit_paise"],
+            "top_pending": _list_rows(report["top_pending"]),
+        }
+    ).model_dump(mode="json")
+
+
+def _query_reply(
+    language: Language, outcome: str, report: dict[str, Any]
+) -> tuple[str, list[dict[str, Any]]]:
+    if outcome == "balance":
+        return _balance_text(language, report), [_balance_card(report)]
+    if outcome == "customer_list":
+        return _list_text(language, report), [_list_card(report)]
+    return _summary_text(language, report), [_summary_card(report)]
+
+
+# ---------------------------------------------------------------------------- compose
+
+
 def compose(state: TurnState) -> tuple[str, list[dict[str, Any]]]:
     """``(reply_text, cards)`` for a finished turn. Pure: reads only the state."""
     language = Language(state["shop_language"])
@@ -197,6 +395,15 @@ def compose(state: TurnState) -> tuple[str, list[dict[str, Any]]]:
             outcome = "no_pending"
         else:
             outcome = "unknown"
+
+    report = state.get("report")
+    if outcome in ("balance", "customer_list", "summary") and report is not None:
+        return _query_reply(language, outcome, report)
+    if intent in QUERY_INTENTS and outcome == "not_found":
+        names = ", ".join(state.get("not_found", []))
+        return messages.message(messages.QUERY_CUSTOMER_NOT_FOUND, language, names=names), []
+    if intent in QUERY_INTENTS and outcome == "no_customer":
+        return messages.message(messages.QUERY_NO_CUSTOMER, language), []
 
     created = state.get("created", [])
     if outcome == "saved":

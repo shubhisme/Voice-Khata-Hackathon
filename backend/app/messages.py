@@ -86,6 +86,29 @@ OPTION_LAST_ITEM: Final = "option_last_item"
 OPTION_BALANCE_DUE: Final = "option_balance_due"
 OPTION_BALANCE_ADVANCE: Final = "option_balance_advance"
 OPTION_BALANCE_CLEAR: Final = "option_balance_clear"
+# Queries and the daily summary (feature 07). Every amount is computed by code
+# (app.services.reports, from settle()) and arrives already formatted.
+QUERY_BALANCE_DUE: Final = "query_balance_due"
+QUERY_BALANCE_ADVANCE: Final = "query_balance_advance"
+QUERY_BALANCE_CLEAR: Final = "query_balance_clear"
+QUERY_NEXT_PROMISE: Final = "query_next_promise"
+QUERY_OVERDUE: Final = "query_overdue"
+QUERY_CUSTOMER_NOT_FOUND: Final = "query_customer_not_found"
+QUERY_NO_CUSTOMER: Final = "query_no_customer"
+LIST_TOP_OWED: Final = "list_top_owed"
+LIST_OVERDUE: Final = "list_overdue"
+LIST_RECENT_PAID: Final = "list_recent_paid"
+ROW_DAYS_LATE: Final = "row_days_late"
+EMPTY_TOP_OWED: Final = "empty_top_owed"
+EMPTY_OVERDUE: Final = "empty_overdue"
+EMPTY_RECENT_PAID: Final = "empty_recent_paid"
+SUMMARY_TODAY: Final = "summary_today"
+SUMMARY_QUIET: Final = "summary_quiet"
+SUMMARY_NET_UP: Final = "summary_net_up"
+SUMMARY_NET_DOWN: Final = "summary_net_down"
+SUMMARY_NET_ZERO: Final = "summary_net_zero"
+SUMMARY_TOTALS: Final = "summary_totals"
+SUMMARY_CREDIT: Final = "summary_credit"
 
 CATALOGUE: Final[dict[str, dict[Language, str]]] = {
     STUB_REPLY: {
@@ -559,6 +582,132 @@ CATALOGUE: Final[dict[str, dict[Language, str]]] = {
         Language.HINDI: "हिसाब बराबर",
         Language.MARATHI: "हिशेब पूर्ण",
         Language.GUJARATI: "હિસાબ બરાબર",
+    },
+    QUERY_BALANCE_DUE: {
+        Language.HINGLISH: "{name} ka baaki {balance}.",
+        Language.HINDI: "{name} का बाकी {balance}।",
+        Language.MARATHI: "{name} यांचे बाकी {balance}.",
+        Language.GUJARATI: "{name} નું બાકી {balance}.",
+    },
+    QUERY_BALANCE_ADVANCE: {
+        Language.HINGLISH: "{name} ka {balance} advance jama hai.",
+        Language.HINDI: "{name} का {balance} एडवांस जमा है।",
+        Language.MARATHI: "{name} यांचे {balance} आगाऊ जमा आहेत.",
+        Language.GUJARATI: "{name} ના {balance} એડવાન્સ જમા છે.",
+    },
+    QUERY_BALANCE_CLEAR: {
+        Language.HINGLISH: "{name} ka hisaab barabar hai, kuch baaki nahi.",
+        Language.HINDI: "{name} का हिसाब बराबर है, कुछ बाकी नहीं।",
+        Language.MARATHI: "{name} यांचा हिशेब पूर्ण आहे, काही बाकी नाही.",
+        Language.GUJARATI: "{name} નો હિસાબ બરાબર છે, કંઈ બાકી નથી.",
+    },
+    QUERY_NEXT_PROMISE: {
+        Language.HINGLISH: "Agla waada: {date}.",
+        Language.HINDI: "अगला वादा: {date}।",
+        Language.MARATHI: "पुढचे वचन: {date}.",
+        Language.GUJARATI: "આગલો વાયદો: {date}.",
+    },
+    QUERY_OVERDUE: {
+        Language.HINGLISH: "Waade ki tarikh nikal gayi: {amount}, {days} din late.",
+        Language.HINDI: "वादे की तारीख निकल गई: {amount}, {days} दिन लेट।",
+        Language.MARATHI: "वचनाची तारीख उलटून गेली: {amount}, {days} दिवस उशीर.",
+        Language.GUJARATI: "વાયદાની તારીખ વીતી ગઈ: {amount}, {days} દિવસ મોડું.",
+    },
+    QUERY_CUSTOMER_NOT_FOUND: {
+        Language.HINGLISH: '"{names}" naam ka koi customer nahi mila. Naam dobara boliye.',
+        Language.HINDI: '"{names}" नाम का कोई ग्राहक नहीं मिला। नाम दोबारा बोलिए।',
+        Language.MARATHI: '"{names}" नावाचा कोणताही ग्राहक सापडला नाही. नाव पुन्हा सांगा.',
+        Language.GUJARATI: '"{names}" નામનો કોઈ ગ્રાહક મળ્યો નથી. નામ ફરી બોલો.',
+    },
+    QUERY_NO_CUSTOMER: {
+        Language.HINGLISH: "Kiska baaki dekhna hai? Naam ke saath poochhiye.",
+        Language.HINDI: "किसका बाकी देखना है? नाम के साथ पूछिए।",
+        Language.MARATHI: "कोणाचे बाकी पाहायचे आहे? नावासह विचारा.",
+        Language.GUJARATI: "કોનું બાકી જોવું છે? નામ સાથે પૂછો.",
+    },
+    LIST_TOP_OWED: {
+        Language.HINGLISH: "Sabse zyada baaki: {rows}.",
+        Language.HINDI: "सबसे ज़्यादा बाकी: {rows}।",
+        Language.MARATHI: "सर्वात जास्त बाकी: {rows}.",
+        Language.GUJARATI: "સૌથી વધુ બાકી: {rows}.",
+    },
+    LIST_OVERDUE: {
+        Language.HINGLISH: "Waade ki tarikh nikal chuki: {rows}.",
+        Language.HINDI: "वादे की तारीख निकल चुकी: {rows}।",
+        Language.MARATHI: "वचनाची तारीख उलटून गेली: {rows}.",
+        Language.GUJARATI: "વાયદાની તારીખ વીતી ગઈ: {rows}.",
+    },
+    LIST_RECENT_PAID: {
+        Language.HINGLISH: "Haal mein jama (pichhle 7 din): {rows}.",
+        Language.HINDI: "हाल में जमा (पिछले 7 दिन): {rows}।",
+        Language.MARATHI: "अलीकडे जमा (मागील 7 दिवस): {rows}.",
+        Language.GUJARATI: "તાજેતરમાં જમા (છેલ્લા 7 દિવસ): {rows}.",
+    },
+    ROW_DAYS_LATE: {
+        Language.HINGLISH: "{days} din late",
+        Language.HINDI: "{days} दिन लेट",
+        Language.MARATHI: "{days} दिवस उशीर",
+        Language.GUJARATI: "{days} દિવસ મોડું",
+    },
+    EMPTY_TOP_OWED: {
+        Language.HINGLISH: "Abhi koi udhaar baaki nahi 🎉",
+        Language.HINDI: "अभी कोई उधार बाकी नहीं 🎉",
+        Language.MARATHI: "सध्या कोणतेही उधार बाकी नाही 🎉",
+        Language.GUJARATI: "હમણાં કોઈ ઉધાર બાકી નથી 🎉",
+    },
+    EMPTY_OVERDUE: {
+        Language.HINGLISH: "Kisi ka waada late nahi hai 👍",
+        Language.HINDI: "किसी का वादा लेट नहीं है 👍",
+        Language.MARATHI: "कोणाचेही वचन उशिरा नाही 👍",
+        Language.GUJARATI: "કોઈનો વાયદો મોડો નથી 👍",
+    },
+    EMPTY_RECENT_PAID: {
+        Language.HINGLISH: "Pichhle 7 din mein koi payment nahi aaya.",
+        Language.HINDI: "पिछले 7 दिन में कोई पेमेंट नहीं आया।",
+        Language.MARATHI: "मागील 7 दिवसांत कोणतेही पेमेंट आले नाही.",
+        Language.GUJARATI: "છેલ્લા 7 દિવસમાં કોઈ પેમેન્ટ આવ્યું નથી.",
+    },
+    SUMMARY_TODAY: {
+        Language.HINGLISH: "Aaj ka hisaab: udhaar diya {given}, wapas aaya {returned}.",
+        Language.HINDI: "आज का हिसाब: उधार दिया {given}, वापस आया {returned}।",
+        Language.MARATHI: "आजचा हिशेब: उधार दिले {given}, परत आले {returned}.",
+        Language.GUJARATI: "આજનો હિસાબ: ઉધાર આપ્યું {given}, પાછા આવ્યા {returned}.",
+    },
+    SUMMARY_QUIET: {
+        Language.HINGLISH: "Aaj abhi tak koi len-den nahi hua.",
+        Language.HINDI: "आज अभी तक कोई लेन-देन नहीं हुआ।",
+        Language.MARATHI: "आज अजून कोणताही व्यवहार झाला नाही.",
+        Language.GUJARATI: "આજે હજી સુધી કોઈ લેવડદેવડ થઈ નથી.",
+    },
+    SUMMARY_NET_UP: {
+        Language.HINGLISH: "Baaki {net} badha.",
+        Language.HINDI: "बाकी {net} बढ़ा।",
+        Language.MARATHI: "बाकी {net} ने वाढले.",
+        Language.GUJARATI: "બાકી {net} વધ્યું.",
+    },
+    SUMMARY_NET_DOWN: {
+        Language.HINGLISH: "Baaki {net} ghata.",
+        Language.HINDI: "बाकी {net} घटा।",
+        Language.MARATHI: "बाकी {net} ने कमी झाले.",
+        Language.GUJARATI: "બાકી {net} ઘટ્યું.",
+    },
+    SUMMARY_NET_ZERO: {
+        Language.HINGLISH: "Baaki mein koi badlav nahi.",
+        Language.HINDI: "बाकी में कोई बदलाव नहीं।",
+        Language.MARATHI: "बाकीत काही बदल नाही.",
+        Language.GUJARATI: "બાકીમાં કોઈ ફેરફાર નથી.",
+    },
+    SUMMARY_TOTALS: {
+        Language.HINGLISH: "Kul baaki {outstanding}.",
+        Language.HINDI: "कुल बाकी {outstanding}।",
+        Language.MARATHI: "एकूण बाकी {outstanding}.",
+        Language.GUJARATI: "કુલ બાકી {outstanding}.",
+    },
+    SUMMARY_CREDIT: {
+        Language.HINGLISH: "Advance jama {credit}.",
+        Language.HINDI: "एडवांस जमा {credit}।",
+        Language.MARATHI: "आगाऊ जमा {credit}.",
+        Language.GUJARATI: "એડવાન્સ જમા {credit}.",
     },
 }
 

@@ -17,8 +17,14 @@
       │                                      └─> create_customer
       ├─ undo_last ──────> handle_undo
       ├─ correct_last ───> handle_correct (may pause for the amount)
-      └─ everything else (queries, reminders, limits, unknown)
-    ... all paths end in compose_reply.
+      ├─ query_balance ──> extract_query -> resolve_customer ─┬─> clarify_customer (pause,
+      │                                                       │     "which one?"), loops back
+      │                                                       └─> answer_balance (an unknown
+      │                                                             name is "not found")
+      ├─ query_list ─────> extract_query -> answer_list
+      ├─ daily_summary ──> answer_summary
+      └─ everything else (reminders, limits, unknown)
+    ... all paths end in compose_reply. The query paths (feature 07) only read.
 
 Any outcome that stops a turn early (not found, no customer, cancelled, AI unavailable,
 save failed) goes straight to compose_reply. resolve_dates (05) sets promise dates in code
@@ -35,6 +41,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from app.graph.state import ENTRY_INTENTS, TurnContext, TurnState, entries_of
+from app.nodes.answer_query import answer_balance, answer_list, answer_summary
 from app.nodes.add_customer import (
     clarify_add_customer,
     create_customer,
@@ -55,6 +62,7 @@ from app.nodes.classify_intent import classify_intent
 from app.nodes.compose_reply import compose_reply
 from app.nodes.credit_check import credit_check
 from app.nodes.extract_entries import extract_entries
+from app.nodes.extract_query import extract_query
 from app.nodes.notify_customer import notify_customer
 from app.nodes.persist import persist
 from app.nodes.resolve_customer import resolve_customer
@@ -67,13 +75,23 @@ TurnGraph = CompiledStateGraph[TurnState, TurnContext, Any, Any]
 def route_intent(
     state: TurnState,
 ) -> Literal[
-    "extract_entries", "extract_customer", "handle_undo", "handle_correct", "compose_reply"
+    "extract_entries",
+    "extract_customer",
+    "handle_undo",
+    "handle_correct",
+    "extract_query",
+    "answer_summary",
+    "compose_reply",
 ]:
     if state.get("outcome") is not None:
         return "compose_reply"
     intent = state.get("intent")
     if intent in ENTRY_INTENTS:
         return "extract_entries"
+    if intent in ("query_balance", "query_list"):
+        return "extract_query"
+    if intent == "daily_summary":
+        return "answer_summary"
     if intent == "add_customer":
         return "extract_customer"
     if intent == "undo_last":
@@ -93,16 +111,30 @@ def route_entries(
     return "resolve_customer"
 
 
+def route_query(
+    state: TurnState,
+) -> Literal["resolve_customer", "answer_list", "compose_reply"]:
+    if state.get("outcome") is not None:
+        return "compose_reply"
+    return "answer_list" if state.get("intent") == "query_list" else "resolve_customer"
+
+
 def route_customers(
     state: TurnState,
-) -> Literal["clarify_customer", "clarify_new_customer", "resolve_dates", "compose_reply"]:
+) -> Literal[
+    "clarify_customer", "clarify_new_customer", "resolve_dates", "answer_balance", "compose_reply"
+]:
     """ "Which one?" questions first, then "naya customer?": ambiguity among existing
-    customers never offers a new one before it has been asked about."""
+    customers never offers a new one before it has been asked about. A balance query asks
+    "which one?" too, but never offers a new customer: it goes to answer_balance, which
+    answers "not found" for an unknown name."""
     if state.get("outcome") is not None:
         return "compose_reply"
     entries = entries_of(state)
     if first_ambiguous(entries) is not None:
         return "clarify_customer"
+    if state.get("intent") == "query_balance":
+        return "answer_balance"
     if first_unknown(entries) is not None:
         return "clarify_new_customer"
     return "resolve_dates"
@@ -148,6 +180,10 @@ def build_graph() -> StateGraph[TurnState, TurnContext, Any, Any]:
     graph.add_node("notify_customer", notify_customer)
     graph.add_node("handle_undo", handle_undo)
     graph.add_node("handle_correct", handle_correct)
+    graph.add_node("extract_query", extract_query)
+    graph.add_node("answer_balance", answer_balance)
+    graph.add_node("answer_list", answer_list)
+    graph.add_node("answer_summary", answer_summary)
     graph.add_node("compose_reply", compose_reply)
 
     graph.add_edge(START, "classify_intent")
@@ -167,6 +203,10 @@ def build_graph() -> StateGraph[TurnState, TurnContext, Any, Any]:
     graph.add_edge("notify_customer", "compose_reply")
     graph.add_edge("handle_undo", "compose_reply")
     graph.add_edge("handle_correct", "compose_reply")
+    graph.add_conditional_edges("extract_query", route_query)
+    graph.add_edge("answer_balance", "compose_reply")
+    graph.add_edge("answer_list", "compose_reply")
+    graph.add_edge("answer_summary", "compose_reply")
     graph.add_edge("compose_reply", END)
     return graph
 

@@ -77,6 +77,28 @@ CODES = [
     messages.OPTION_BALANCE_DUE,
     messages.OPTION_BALANCE_ADVANCE,
     messages.OPTION_BALANCE_CLEAR,
+    # Queries and the daily summary (feature 07)
+    messages.QUERY_BALANCE_DUE,
+    messages.QUERY_BALANCE_ADVANCE,
+    messages.QUERY_BALANCE_CLEAR,
+    messages.QUERY_NEXT_PROMISE,
+    messages.QUERY_OVERDUE,
+    messages.QUERY_CUSTOMER_NOT_FOUND,
+    messages.QUERY_NO_CUSTOMER,
+    messages.LIST_TOP_OWED,
+    messages.LIST_OVERDUE,
+    messages.LIST_RECENT_PAID,
+    messages.ROW_DAYS_LATE,
+    messages.EMPTY_TOP_OWED,
+    messages.EMPTY_OVERDUE,
+    messages.EMPTY_RECENT_PAID,
+    messages.SUMMARY_TODAY,
+    messages.SUMMARY_QUIET,
+    messages.SUMMARY_NET_UP,
+    messages.SUMMARY_NET_DOWN,
+    messages.SUMMARY_NET_ZERO,
+    messages.SUMMARY_TOTALS,
+    messages.SUMMARY_CREDIT,
 ]
 DEVANAGARI = re.compile(r"[ऀ-ॿ]")
 GUJARATI = re.compile(r"[઀-૿]")
@@ -114,6 +136,8 @@ def test_turn_templates_use_only_their_documented_fields() -> None:
     }
     fields |= {"names": "N", "action": "X", "step": "07", "kind": "K", "old": "O", "new": "W"}
     fields |= {"option": "O", "existing": "E", "item": "I", "number": "+91******3210"}
+    fields |= {"rows": "R", "given": "G", "returned": "T", "net": "C", "outstanding": "U"}
+    fields |= {"credit": "K", "days": "3"}
     for code in CODES:
         for language in Language:
             assert messages.message(code, language, text="t", **fields)

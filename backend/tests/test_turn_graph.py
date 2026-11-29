@@ -291,11 +291,9 @@ def test_a_correction_without_an_amount_asks_for_it(patil: Turns) -> None:
 
 # ------------------------------------------------------------- not-yet intents
 
-NOT_YET = [
-    (intent, text)
-    for intent, _, text in UTTERANCES
-    if intent in ("query_balance", "query_list", "daily_summary", "send_reminder")
-] + [("set_limit", "Sharma ji ki limit 2000 karo")]  # add_customer is real since 04
+NOT_YET = [(intent, text) for intent, _, text in UTTERANCES if intent == "send_reminder"] + [
+    ("set_limit", "Sharma ji ki limit 2000 karo")
+]  # add_customer is real since 04, the queries since 07 (tests/test_queries.py)
 
 
 @pytest.mark.parametrize(("intent", "text"), NOT_YET)

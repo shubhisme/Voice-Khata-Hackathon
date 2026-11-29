@@ -8,8 +8,9 @@
 # never your normal dev database. It still needs host ports 8000, 3000 and 4040 free.
 #
 # STATUS: skeleton checks, login, and the mock-mode ledger flow through the turn pipeline
-# (feature 03: add udhaar and a payment for Verma, checked through /api/entries). The balance
-# query step is marked below for feature 07, so this script still reports PARTIAL.
+# (feature 03: add udhaar and a payment for Verma, checked through /api/entries), then the
+# balance query (feature 07), compared with /api/customers/{id}/balance. WhatsApp (08) and
+# reminders (09) are not covered yet, so this script still reports PARTIAL.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -120,10 +121,26 @@ expect_contains "$entries" '"raw_text":"Verma ji ke 450 udhaar, kal denge"' "udh
 expect_contains "$entries" '"promise_phrase":"kal denge"' "promise phrase kept (dates are step 05)"
 expect_contains "$entries" '"source":"text"' "entries record the text source"
 
-# TODO(feature 07): query balance: "Verma ji ka kitna baaki hai" -> expect the settled balance.
-# Today the pipeline classifies it and answers that queries arrive in step 07.
+step "Turn pipeline: balance query (feature 07, read-only)"
+before="$(curl -fsS -b "$jar" "$WEB/api/entries?limit=1")"
 query="$(turn 'Verma ji ka kitna baaki hai')"
-expect_contains "$query" '"status":"ok"' "balance question is classified (answer pending 07)"
+expect_contains "$query" '"status":"ok"' "balance question answered"
+expect_contains "$query" '"type":"balance"' "balance query returns a balance card"
+expect_contains "$query" '"reliability":null' "reliability badge stays empty until feature 10"
+# The first "<field>": value in a JSON body (a uuid or an integer); empty when absent.
+first_field() {
+  { printf '%s' "$1" | grep -o "\"$2\":\"\{0,1\}-\{0,1\}[0-9a-f-]*" || true; } |
+    head -1 | sed 's/.*://; s/"//g'
+}
+customer="$(first_field "$query" customer_id)"
+[ -n "$customer" ] || fail "balance card has no customer_id"
+card_balance="$(first_field "$query" balance_paise)"
+ledger_balance="$(first_field "$(curl -fsS -b "$jar" "$WEB/api/customers/$customer/balance")" balance_paise)"
+[ -n "$card_balance" ] && [ "$card_balance" = "$ledger_balance" ] ||
+  fail "balance card says '$card_balance', the ledger says '$ledger_balance'"
+echo "ok: balance card equals the ledger balance ($card_balance paise)"
+[ "$(curl -fsS -b "$jar" "$WEB/api/entries?limit=1")" = "$before" ] || fail "the query wrote an entry"
+echo "ok: the query wrote nothing"
 rm -f "$jar"
 
-printf '\nSMOKE PARTIAL: skeleton, login and the add udhaar/payment flow passed; the balance query is pending feature 07.\n'
+printf '\nSMOKE PARTIAL: skeleton, login, add udhaar/payment and the balance query passed; WhatsApp (08) and reminders (09) are not covered yet.\n'

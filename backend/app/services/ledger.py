@@ -179,14 +179,30 @@ def balance_for(db: Session, customer_id: uuid.UUID) -> Settlement:
     return settle(customer_entries(db, customer_id))
 
 
-def balances_for_all(db: Session) -> dict[uuid.UUID, Settlement]:
-    """Every customer's settlement in one query: ``{customer id: Settlement}``. Customers with
-    no entries are absent (their ledger is ``settle([])``). Same ``settle()`` as ``balance_for``."""
+def entries_by_customer(db: Session) -> dict[uuid.UUID, list[Entry]]:
+    """Every entry of the scoped shop in one query, grouped by customer, each list in ledger
+    order (reversals included). Customers with no entries are absent."""
     _require_scope(db)
     by_customer: dict[uuid.UUID, list[Entry]] = {}
     for entry in db.scalars(select(Entry).order_by(*ENTRY_ORDER)):
         by_customer.setdefault(entry.customer_id, []).append(entry)
-    return {customer_id: settle(rows) for customer_id, rows in by_customer.items()}
+    return by_customer
+
+
+def balances_for_all(db: Session) -> dict[uuid.UUID, Settlement]:
+    """Every customer's settlement in one query: ``{customer id: Settlement}``. Customers with
+    no entries are absent (their ledger is ``settle([])``). Same ``settle()`` as ``balance_for``."""
+    return {customer_id: settle(rows) for customer_id, rows in entries_by_customer(db).items()}
+
+
+def effect_paise(kind: EntryKind, amount_paise: int, target_kind: EntryKind | None) -> int:
+    """The signed effect of one entry on the balance: + udhaar, - payment, and a reversal the
+    opposite of the entry it reverses (``target_kind``). The sign is never stored."""
+    if kind is EntryKind.UDHAAR:
+        return amount_paise
+    if kind is EntryKind.PAYMENT:
+        return -amount_paise
+    return -amount_paise if target_kind is EntryKind.UDHAAR else amount_paise
 
 
 def _result(

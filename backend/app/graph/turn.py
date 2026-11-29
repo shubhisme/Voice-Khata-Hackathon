@@ -87,8 +87,82 @@ class CustomerCreatedCard(TurnCard):
     has_whatsapp: bool = False
 
 
+class BalanceEntryLine(BaseModel):
+    """One of the last 5 entries on a balance card, newest first (reversals included)."""
+
+    entry_id: uuid.UUID
+    kind: Literal["udhaar", "payment", "reversal"]
+    amount_paise: int
+    effect_paise: int  # signed effect on the balance, computed by the backend
+    day: date  # Asia/Kolkata calendar day
+    day_display: str  # "28 Nov, Sat"
+    reversed: bool = False  # a later reversal cancelled it
+    items: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class BalanceCard(TurnCard):
+    """Feature 07: one customer's balance. Every number comes from ``settle()``."""
+
+    type: Literal["balance"] = "balance"
+    customer_id: uuid.UUID
+    customer_name: str
+    customer_area: str | None = None
+    balance_paise: int  # positive: owes; negative: advance
+    outstanding_paise: int = 0
+    credit_paise: int = 0
+    next_promise_date: date | None = None  # earliest promise date among open udhaar
+    next_promise_date_display: str | None = None
+    overdue: bool = False  # an open udhaar's promise date is before today
+    overdue_paise: int = 0
+    days_late: int = 0
+    last_entries: list[BalanceEntryLine] = Field(default_factory=list)
+    # Feature 10 fills this (the reliability badge). None until then; the web hides it.
+    reliability: dict[str, Any] | None = None
+
+
+class ListRow(BaseModel):
+    customer_id: uuid.UUID
+    customer_name: str
+    customer_area: str | None = None
+    amount_paise: int
+    days_late: int | None = None  # overdue only
+    # overdue: the earliest passed promise date; recent_paid: the payment's day.
+    day: date | None = None
+    day_display: str | None = None
+
+
+class CustomerListCard(TurnCard):
+    """Feature 07: a ranked list. ``top_owed`` by outstanding, ``overdue`` by days late,
+    ``recent_paid`` newest first. Empty ``rows`` is the friendly empty state."""
+
+    type: Literal["customer_list"] = "customer_list"
+    kind: Literal["top_owed", "overdue", "recent_paid"]
+    rows: list[ListRow] = Field(default_factory=list)
+
+
+class DailySummaryCard(TurnCard):
+    """Feature 07: today's (Asia/Kolkata) totals. Reversed entries do not count; correction
+    replacements do. ``total_*`` are the shop's totals now, from ``settle()``."""
+
+    type: Literal["daily_summary"] = "daily_summary"
+    day: date
+    day_display: str
+    given_today_paise: int
+    returned_today_paise: int
+    net_change_paise: int
+    total_outstanding_paise: int
+    total_credit_paise: int = 0
+    top_pending: list[ListRow] = Field(default_factory=list)
+
+
 Card = Annotated[
-    EntrySavedCard | EntryReversedCard | CustomerCreatedCard, Field(discriminator="type")
+    EntrySavedCard
+    | EntryReversedCard
+    | CustomerCreatedCard
+    | BalanceCard
+    | CustomerListCard
+    | DailySummaryCard,
+    Field(discriminator="type"),
 ]
 
 

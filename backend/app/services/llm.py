@@ -23,7 +23,7 @@ from pydantic import (
 )
 
 from app.config import Settings
-from app.graph.state import INTENTS, Intent
+from app.graph.state import INTENTS, Intent, ListKind
 from app.modes import detect_modes
 
 logger = logging.getLogger("voicekhata.llm")
@@ -90,18 +90,34 @@ class LlmNewCustomer(BaseModel):
 
 
 class LlmExtraction(BaseModel):
-    """What ``extract_v2`` asks for (``extract_v1`` had ``entries`` only, at least one)."""
+    """What ``extract_v3`` asks for. ``extract_v1`` had ``entries`` only (at least one);
+    ``extract_v2`` added ``new_customer``; ``extract_v3`` (feature 07) adds the two query
+    fields. The query fields carry no number: the answers are computed by code."""
 
     model_config = ConfigDict(extra="ignore")
 
     entries: Annotated[list[LlmEntry], Field(max_length=10)] = Field(default_factory=list)
     new_customer: LlmNewCustomer | None = None
+    # Feature 07. query_balance: whose balance; checked against the utterance in code.
+    query_customer_as_spoken: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+        | None
+    ) = Field(default=None, description="For a balance question: the name exactly as written")
+    # Feature 07. query_list: which list.
+    list_kind: ListKind | None = Field(
+        default=None, description="For a list question: top_owed, overdue or recent_paid"
+    )
 
     @model_validator(mode="after")
     def _not_empty(self) -> LlmExtraction:
-        # An answer with neither entries nor a new customer read nothing: it fails
-        # validation, so call_structured retries once and then the rules take over.
-        if not self.entries and self.new_customer is None:
+        # An answer that read nothing fails validation, so call_structured retries once and
+        # then the rules take over.
+        if (
+            not self.entries
+            and self.new_customer is None
+            and self.query_customer_as_spoken is None
+            and self.list_kind is None
+        ):
             raise ValueError("empty extraction")
         return self
 

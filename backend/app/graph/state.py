@@ -52,14 +52,16 @@ INTENTS: tuple[Intent, ...] = (
     "unknown",
 )
 ENTRY_INTENTS: frozenset[str] = frozenset({"add_udhaar", "record_payment"})
+# Feature 07: answered from app.services.reports. They never write and never commit.
+QUERY_INTENTS: frozenset[str] = frozenset({"query_balance", "query_list", "daily_summary"})
 # Classified honestly, answered with "arrives in step NN", nothing written.
 NOT_YET_INTENTS: dict[str, str] = {
-    "query_balance": "07",
-    "query_list": "07",
-    "daily_summary": "07",
     "send_reminder": "09",
     "set_limit": "10",
 }
+# Feature 07: the lists a query_list can ask for. Default: top_owed.
+ListKind = Literal["top_owed", "overdue", "recent_paid"]
+LIST_KINDS: tuple[ListKind, ...] = ("top_owed", "overdue", "recent_paid")
 Direction = Literal["udhaar", "payment"]
 LanguageCode = Literal["hinglish", "hindi", "marathi", "gujarati"]
 
@@ -82,6 +84,10 @@ Outcome = Literal[
     "customer_created",
     "add_customer_no_name",
     "number_taken",
+    # Feature 07: read-only answers (state["report"] holds the numbers).
+    "balance",
+    "customer_list",
+    "summary",
 ]
 # matched: one customer. ambiguous: "which one?" (or "did you mean ...?" for one candidate).
 # unknown: nobody, so the graph asks "Naya customer banayein?"; new: the shopkeeper said
@@ -221,6 +227,10 @@ class TurnState(TypedDict, total=False):
     taken_by: str | None  # number_taken: the customer who already has that number
     same_amount_paise: int | None  # correct_same: the amount the last entry already has
     clarified: bool
+    # Feature 07: which list a query_list asked for, and the report the answer node read
+    # (JSON form of app.services.reports results, built by app.nodes.answer_query).
+    list_kind: ListKind | None
+    report: dict[str, Any] | None
     reply_text: str
     cards: list[dict[str, Any]]
 
