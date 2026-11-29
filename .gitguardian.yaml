@@ -1,0 +1,24 @@
+version: 2
+
+# GitGuardian configuration for Voice Khata
+# These are dev-only credentials for local Docker Compose environments.
+# Production deployments must use proper secrets management.
+
+paths-ignore:
+  # Docker compose files contain dev-only hardcoded credentials
+  # that are explicitly documented as insecure and local-only.
+  # The database port is not published in the main compose file,
+  # so these credentials are only accessible within Docker's network.
+  - docker-compose.yml
+  - docker-compose.dev.yml
+  - .env.example
+
+# Ignore specific secrets that are marked as dev-only
+matches-ignore:
+  # Dev-only Postgres password (documented as insecure)
+  - name: dev-postgres-password
+    match: voicekhata:voicekhata
+  
+  # Dev-only APP_SECRET (documented as insecure, must be changed in production)
+  - name: dev-app-secret
+    match: dev-only-insecure-secret-change-me

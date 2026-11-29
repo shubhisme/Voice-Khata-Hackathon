@@ -23,6 +23,7 @@ x-backend-env: &backend-env
   NGROK_API_URL: ${NGROK_API_URL:-http://ngrok:4040}
   INDIC_STT_URL: ${INDIC_STT_URL:-}
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+  # ⚠️ CHANGE APP_SECRET IN PRODUCTION - this is intentionally insecure for local dev
   DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://voicekhata:voicekhata@db:5432/voicekhata}
   APP_SECRET: ${APP_SECRET:-dev-only-insecure-secret-change-me}
   SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-168}
@@ -35,6 +36,9 @@ services:
   db:
     image: postgres:16.16-alpine
     environment:
+      # ⚠️ DEV-ONLY INSECURE CREDENTIALS ⚠️
+      # These hardcoded credentials are for local development only.
+      # Production deployments MUST use proper secrets management.
       POSTGRES_USER: voicekhata
       POSTGRES_PASSWORD: voicekhata
       POSTGRES_DB: voicekhata

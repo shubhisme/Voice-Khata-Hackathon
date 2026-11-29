@@ -21,6 +21,7 @@ x-backend-env: &backend-env
   INDIC_STT_URL: ${INDIC_STT_URL:-}
   PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
   # Core. Dev-only defaults: the db port is not published, so these never leave the host.
+  # ⚠️ CHANGE APP_SECRET IN PRODUCTION - this is intentionally insecure for local dev
   DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://voicekhata:voicekhata@db:5432/voicekhata}
   APP_SECRET: ${APP_SECRET:-dev-only-insecure-secret-change-me}
   # Auth and seed (feature 01)
@@ -36,6 +37,11 @@ services:
   db:
     image: postgres:16.16-alpine
     environment:
+      # ⚠️ DEV-ONLY INSECURE CREDENTIALS ⚠️
+      # These hardcoded credentials are for local development only.
+      # Production deployments MUST use proper secrets management.
+      # The database port is not published, so these are only accessible
+      # within Docker's internal network on a dev machine.
       POSTGRES_USER: voicekhata
       POSTGRES_PASSWORD: voicekhata
       POSTGRES_DB: voicekhata
