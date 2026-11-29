@@ -89,15 +89,23 @@ export function StatusView() {
               <span className="muted">(from {status.public_base_url_source})</span>
             </dd>
 
-            <dt>Twilio WhatsApp webhook</dt>
+            <dt>Twilio WhatsApp webhook (incoming messages)</dt>
             <dd>
               <code>{status.twilio_webhook.url}</code>{" "}
               {status.twilio_webhook.webhook_ready ? (
                 <span className="badge badge-real">ACTIVE</span>
               ) : (
-                <span className="badge badge-pending">not active until feature 08</span>
+                <span className="badge badge-mock">MOCK · refuses (403)</span>
               )}
               <div className="muted small">{status.twilio_webhook.note}</div>
+            </dd>
+
+            <dt>Twilio status callback (delivery reports)</dt>
+            <dd>
+              <code>{status.twilio_webhook.status_url}</code>
+              <div className="muted small">
+                Sent with every message as StatusCallback; nothing to paste.
+              </div>
             </dd>
           </dl>
         </>

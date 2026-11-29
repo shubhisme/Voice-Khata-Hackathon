@@ -179,3 +179,19 @@ test("an unknown list kind is ignored; an empty list is a valid card", () => {
   assert.equal(knownCards([{ ...list, rows: [] }]).length, 1);
   assert.equal(listTitle("top_owed"), "Who owes the most");
 });
+
+test("feature 08 fields are optional, and only known confirmation states are accepted", () => {
+  const line = balance.last_entries[0];
+  const ticked = {
+    ...balance,
+    last_entries: [{ ...line, confirmation: "verified" }, { ...line, confirmation: "disputed" }],
+    whatsapp_undeliverable_reason: "63016 outside_24h_window",
+  };
+  assert.deepEqual(
+    knownCards([ticked, balance]).map((c) => c.type),
+    ["balance", "balance"],
+  );
+  const bogus = { ...balance, last_entries: [{ ...line, confirmation: "approved" }] };
+  assert.deepEqual(knownCards([bogus]), []);
+  assert.deepEqual(knownCards([{ ...balance, whatsapp_undeliverable_reason: 42 }]), []);
+});

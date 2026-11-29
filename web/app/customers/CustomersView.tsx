@@ -4,8 +4,16 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { RequireAuth } from "@/components/RequireAuth";
-import { api, languageLabel, type AliasBrief, type CustomerSummary } from "@/lib/api";
+import {
+  api,
+  languageLabel,
+  type AliasBrief,
+  type CustomerSummary,
+  type EntryRow,
+} from "@/lib/api";
 import { formatINR } from "@/lib/money";
+
+import { ConfirmationMarkView } from "../TurnCards";
 
 // Every amount and the over-limit flag come from the backend (GET /api/customers/summary,
 // computed with the ledger's settle()); this page only formats them. The one write here is
@@ -62,6 +70,59 @@ function Aliases({
   );
 }
 
+/** Feature 08: the last entries with the customer's WhatsApp answer (✓ confirmed, ⚑ disputed). */
+function RecentEntries({ customerId }: { customerId: string }) {
+  const [rows, setRows] = useState<EntryRow[] | null>(null);
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function toggle() {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    setOpen(true);
+    const result = await api<EntryRow[]>(`/api/entries?customer_id=${customerId}&limit=5`);
+    if (result.ok) setRows(result.data);
+    else setError(result.error);
+  }
+
+  return (
+    <div>
+      <button type="button" className="link-button small" onClick={() => void toggle()}>
+        {open ? "Hide entries" : "Entries"}
+      </button>{" "}
+      <Link href={`/phone?customer=${customerId}`} className="small">
+        Chat
+      </Link>
+      {open && error && <p className="error small">{error}</p>}
+      {open && rows && rows.length === 0 && <p className="muted small">No entries.</p>}
+      {open && rows && rows.length > 0 && (
+        <ul className="balance-lines">
+          {rows.map((row) => (
+            <li
+              key={row.id}
+              className={row.reversed_by_entry_id ? "balance-line-reversed" : undefined}
+            >
+              <span className="small muted">
+                {new Date(row.created_at).toLocaleDateString("en-IN", {
+                  timeZone: "Asia/Kolkata",
+                  day: "numeric",
+                  month: "short",
+                })}
+              </span>
+              <span className="small">
+                {row.kind} <ConfirmationMarkView state={row.confirmation} />
+              </span>
+              <span className="small balance-line-amount">{formatINR(row.effect_paise)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function CustomerTable({
   rows,
   onAliasRemoved,
@@ -80,6 +141,7 @@ function CustomerTable({
           <th>Credit limit</th>
           <th>WhatsApp</th>
           <th>Also called</th>
+          <th>WhatsApp answers</th>
         </tr>
       </thead>
       <tbody>
@@ -120,6 +182,9 @@ function CustomerTable({
                 aliases={row.aliases ?? []}
                 onRemoved={(aliasId) => onAliasRemoved(row.id, aliasId)}
               />
+            </td>
+            <td>
+              <RecentEntries customerId={row.id} />
             </td>
           </tr>
         ))}

@@ -20,6 +20,7 @@ import {
   type ListRow,
 } from "@/lib/cards";
 import { formatINR } from "@/lib/money";
+import { confirmationMark } from "@/lib/phone";
 import type { TurnCard } from "@/lib/turn";
 
 // The structured cards under a reply. Every number comes from the backend (balances from
@@ -165,6 +166,17 @@ function BigBalance({ card }: { card: BalanceCard }) {
   );
 }
 
+/** Feature 08: the green tick or red flag from the customer's WhatsApp answer. */
+export function ConfirmationMarkView({ state }: { state: unknown }) {
+  const mark = confirmationMark(state);
+  if (!mark) return null;
+  return (
+    <span className={mark.className} title={mark.label} aria-label={mark.label}>
+      {mark.symbol}
+    </span>
+  );
+}
+
 function Balance({ card }: { card: BalanceCard }) {
   // Placeholder for feature 10's reliability badge: hidden while `reliability` is null.
   const reliability = reliabilityLabel(card);
@@ -185,6 +197,11 @@ function Balance({ card }: { card: BalanceCard }) {
           <p className="small muted">Next promise · {card.next_promise_date_display}</p>
         )
       )}
+      {card.whatsapp_undeliverable_reason && (
+        <p className="small whatsapp-warning" role="status">
+          WhatsApp not delivered · {card.whatsapp_undeliverable_reason}
+        </p>
+      )}
       {card.last_entries.length > 0 && (
         <ul className="balance-lines">
           {card.last_entries.map((line) => (
@@ -192,7 +209,8 @@ function Balance({ card }: { card: BalanceCard }) {
               <span className="small muted">{line.day_display}</span>
               <span className="small">
                 {entryLineLabel(line)}
-                {line.items.length > 0 ? ` · ${line.items.map(describeItem).join(", ")}` : ""}
+                {line.items.length > 0 ? ` · ${line.items.map(describeItem).join(", ")}` : ""}{" "}
+                <ConfirmationMarkView state={line.confirmation} />
               </span>
               <span className="small balance-line-amount">
                 {line.reversed ? <s>{formatINR(line.effect_paise)}</s> : formatINR(line.effect_paise)}
