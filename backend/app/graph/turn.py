@@ -50,6 +50,9 @@ class EntrySavedCard(TurnCard):
     items: list[dict[str, Any]] = Field(default_factory=list)
     promise_phrase: str | None = None
     undo: UndoAction
+    # Feature 04: the customer's area, set only when another customer of the shop shares a
+    # word of this name ("Rakesh Sharma" / "Sunita Sharma"), so the shopkeeper sees which one.
+    customer_area: str | None = None
 
 
 class EntryReversedCard(TurnCard):
@@ -68,7 +71,20 @@ class EntryReversedCard(TurnCard):
     balance_paise: int
 
 
-Card = Annotated[EntrySavedCard | EntryReversedCard, Field(discriminator="type")]
+class CustomerCreatedCard(TurnCard):
+    """A customer created by this turn (feature 04): after "Naya customer banayein?" was
+    answered "haan", or by the ``add_customer`` intent. The number itself is not sent back."""
+
+    type: Literal["customer_created"] = "customer_created"
+    customer_id: uuid.UUID
+    customer_name: str
+    customer_area: str | None = None
+    has_whatsapp: bool = False
+
+
+Card = Annotated[
+    EntrySavedCard | EntryReversedCard | CustomerCreatedCard, Field(discriminator="type")
+]
 
 
 class TurnReply(BaseModel):

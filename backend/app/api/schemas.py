@@ -9,7 +9,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
-from app.models import Customer, EntryKind, EntrySource, Language, Shop
+from app.models import AliasSource, Customer, CustomerAlias, EntryKind, EntrySource, Language, Shop
 from app.security import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
 from app.services.ledger import MAX_ENTRY_PAISE, MAX_ITEMS, LedgerAction, LineItem
 from app.validation import (
@@ -132,6 +132,40 @@ class CustomerOut(BaseModel):
         )
 
 
+class AliasCreateIn(RequestModel):
+    """A manual alias: a spoken form ("Sharma ji", "शर्मा काका") for this customer."""
+
+    alias: Name
+
+
+class AliasOut(BaseModel):
+    """A remembered spoken name (feature 04). ``alias_key`` is what lookups compare."""
+
+    id: uuid.UUID
+    customer_id: uuid.UUID
+    alias_display: str
+    alias_key: str
+    source: AliasSource
+    created_at: datetime
+
+    @classmethod
+    def of(cls, alias: CustomerAlias) -> AliasOut:
+        return cls(
+            id=alias.id,
+            customer_id=alias.customer_id,
+            alias_display=alias.alias_display,
+            alias_key=alias.alias_key,
+            source=alias.source,
+            created_at=alias.created_at,
+        )
+
+
+class AliasBrief(BaseModel):
+    id: uuid.UUID
+    alias_display: str
+    source: AliasSource
+
+
 class CustomerSummaryOut(BaseModel):
     """One row of the read-only customers page. Every number is computed by the backend
     (``settle()``); the web page only formats it. The WhatsApp number itself is not sent."""
@@ -150,6 +184,8 @@ class CustomerSummaryOut(BaseModel):
     limit_is_default: bool
     over_limit: bool  # balance strictly above the limit
     has_whatsapp: bool
+    # Feature 04: remembered spoken names, each removable on the customers page.
+    aliases: list[AliasBrief] = Field(default_factory=list)
 
 
 # --------------------------------------------------------------------------- ledger

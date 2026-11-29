@@ -1,8 +1,9 @@
 """Cross-tenant isolation over HTTP: shop A's session vs shop B's data.
 
-A parametrized harness. Features 06 (entries) and 09 (reminders) extend it by appending an
-``IsolationCase`` to ``CASES``; every test below then runs for the new resource too.
-Entry-specific checks (reverse, undo, correct, cross-shop customer) follow the harness.
+A parametrized harness. Features 06 (entries), 04 (customer aliases) and 09 (reminders)
+extend it by appending an ``IsolationCase`` to ``CASES``; every test below then runs for the
+new resource too. A nested resource puts ``{customer_id}`` in its ``collection_path``, filled
+from what ``prepare`` returns. Entry- and alias-specific checks follow the harness.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from helpers import signup
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.models import Base, Customer, Entry
+from app.models import Base, Customer, CustomerAlias, Entry
 from app.tenancy import unscoped_session
 
 
@@ -33,15 +34,15 @@ def _new_customer(client: TestClient, name: str = "Sharma ji") -> str:
 class IsolationCase:
     name: str
     model: type[Base]
-    collection_path: str  # GET lists, POST creates
+    collection_path: str  # GET lists, POST creates; may contain {customer_id}
     create_body: Callable[[], dict[str, Any]]
     # None for resources without PATCH (e.g. append-only ledger entries).
     patch_body: dict[str, Any] | None
     # Extra body fields that need the creating shop's own data (e.g. its customer id).
     prepare: Callable[[TestClient], dict[str, Any]] | None = None
 
-    def item_path(self, resource_id: str) -> str:
-        return f"{self.collection_path}/{resource_id}"
+    def collection_for(self, prepared: dict[str, Any]) -> str:
+        return self.collection_path.format(**prepared)
 
 
 CASES: list[IsolationCase] = [
@@ -68,8 +69,29 @@ CASES: list[IsolationCase] = [
         patch_body=None,  # append-only: no PATCH route exists
         prepare=lambda client: {"customer_id": _new_customer(client)},
     ),
+    IsolationCase(
+        name="customer_aliases",
+        model=CustomerAlias,
+        collection_path="/api/customers/{customer_id}/aliases",
+        create_body=lambda: {"alias": "Sharma ji"},
+        patch_body=None,  # aliases are replaced or deleted, never patched
+        prepare=lambda client: {"customer_id": _new_customer(client, "Rakesh Sharma")},
+    ),
     # Feature 09 adds reminders.
 ]
+
+
+def item_path(row: dict[str, Any]) -> str:
+    return f"{row['_collection']}/{row['id']}"
+
+
+def _listed_ids(client: TestClient, path: str) -> set[str]:
+    """Ids the client can list at ``path``; none when the collection itself is not theirs."""
+    response = client.get(path)
+    if response.status_code == 404:
+        return set()
+    assert response.status_code == 200, response.text
+    return {row["id"] for row in response.json()}
 
 
 @dataclass
@@ -90,11 +112,13 @@ def shops(api: Callable[[], TestClient]) -> TwoShops:
 
 def _create(client: TestClient, case: IsolationCase, **extra: Any) -> dict[str, Any]:
     prepared = case.prepare(client) if case.prepare else {}
-    response = client.post(case.collection_path, json={**case.create_body(), **prepared, **extra})
+    collection = case.collection_for(prepared)
+    response = client.post(collection, json={**case.create_body(), **prepared, **extra})
     assert response.status_code == 201, response.text
     data: dict[str, Any] = response.json()
     # Resources whose create response wraps the row (entries) expose it as "entry".
-    row: dict[str, Any] = data.get("entry", data)
+    row: dict[str, Any] = dict(data.get("entry", data))
+    row["_collection"] = collection  # where the creating shop lists it
     return row
 
 
@@ -114,23 +138,22 @@ ids = [case.name for case in CASES]
 def test_a_cannot_list_bs_rows(shops: TwoShops, case: IsolationCase) -> None:
     mine = _create(shops.a, case)
     theirs = _create(shops.b, case)
-    listed = shops.a.get(case.collection_path)
-    assert listed.status_code == 200
-    listed_ids = {row["id"] for row in listed.json()}
-    assert mine["id"] in listed_ids
-    assert theirs["id"] not in listed_ids
+    assert mine["id"] in _listed_ids(shops.a, mine["_collection"])
+    # Neither A's own collection nor B's (same path, or B's customer) shows B's row to A.
+    assert theirs["id"] not in _listed_ids(shops.a, mine["_collection"])
+    assert theirs["id"] not in _listed_ids(shops.a, theirs["_collection"])
 
 
 @pytest.mark.parametrize("case", CASES, ids=ids)
 def test_a_gets_404_for_bs_row(shops: TwoShops, case: IsolationCase) -> None:
     theirs = _create(shops.b, case)
-    response = shops.a.get(case.item_path(theirs["id"]))
+    response = shops.a.get(item_path(theirs))
     assert response.status_code == 404  # not 403: existence must not leak
     # Same answer as for an id that does not exist at all.
-    missing = shops.a.get(case.item_path(str(uuid.uuid4())))
+    missing = shops.a.get(item_path({**theirs, "id": str(uuid.uuid4())}))
     assert missing.status_code == 404
     assert response.json() == missing.json()
-    assert shops.b.get(case.item_path(theirs["id"])).status_code == 200
+    assert shops.b.get(item_path(theirs)).status_code == 200
 
 
 @pytest.mark.parametrize("case", [c for c in CASES if c.patch_body], ids=lambda c: c.name)
@@ -139,7 +162,7 @@ def test_a_cannot_patch_bs_row(
 ) -> None:
     theirs = _create(shops.b, case)
     before = _snapshot(db_factory, case, theirs["id"])
-    response = shops.a.patch(case.item_path(theirs["id"]), json=case.patch_body)
+    response = shops.a.patch(item_path(theirs), json=case.patch_body)
     assert response.status_code == 404
     assert _snapshot(db_factory, case, theirs["id"]) == before
 
@@ -151,7 +174,7 @@ def test_create_with_bs_shop_id_lands_in_a(
     created = _create(shops.a, case, shop_id=shops.b_id)
     stored = _snapshot(db_factory, case, created["id"])
     assert str(stored["shop_id"]) == shops.a_id
-    assert created["id"] not in {row["id"] for row in shops.b.get(case.collection_path).json()}
+    assert created["id"] not in _listed_ids(shops.b, created["_collection"])
 
 
 @pytest.mark.parametrize("case", [c for c in CASES if c.patch_body], ids=lambda c: c.name)
@@ -159,7 +182,7 @@ def test_patch_cannot_move_a_row_to_another_shop(
     shops: TwoShops, case: IsolationCase, db_factory: sessionmaker[Session]
 ) -> None:
     mine = _create(shops.a, case)
-    response = shops.a.patch(case.item_path(mine["id"]), json={"shop_id": shops.b_id})
+    response = shops.a.patch(item_path(mine), json={"shop_id": shops.b_id})
     assert response.status_code == 200
     assert str(_snapshot(db_factory, case, mine["id"])["shop_id"]) == shops.a_id
 
@@ -256,3 +279,52 @@ def test_a_cannot_read_bs_balance_or_audit_list(shops: TwoShops, b_entry: dict[s
     assert shops.a.get(f"/api/customers/{customer_id}/balance").status_code == 404
     assert shops.a.get("/api/entries", params={"customer_id": customer_id}).status_code == 404
     assert shops.b.get(f"/api/customers/{customer_id}/balance").json()["balance_paise"] == 45000
+
+
+# ------------------------------------------------------ aliases (feature 04)
+
+
+def _alias_rows(factory: sessionmaker[Session]) -> list[tuple[str, str, str]]:
+    with unscoped_session(factory) as db:
+        return [
+            (str(a.id), str(a.shop_id), a.alias_key)
+            for a in db.scalars(select(CustomerAlias).order_by(CustomerAlias.id))
+        ]
+
+
+def test_a_cannot_delete_bs_alias_by_any_path(
+    shops: TwoShops, db_factory: sessionmaker[Session]
+) -> None:
+    b_customer = _new_customer(shops.b, "Rakesh Sharma")
+    b_alias = shops.b.post(
+        f"/api/customers/{b_customer}/aliases", json={"alias": "Sharma ji"}
+    ).json()
+    a_customer = _new_customer(shops.a, "Sunita Sharma")
+    before = _alias_rows(db_factory)
+    # B's customer path, and A's own customer path with B's alias id: both 404.
+    for path in (
+        f"/api/customers/{b_customer}/aliases/{b_alias['id']}",
+        f"/api/customers/{a_customer}/aliases/{b_alias['id']}",
+    ):
+        response = shops.a.request("DELETE", path, json={})
+        assert response.status_code == 404, path
+    assert _alias_rows(db_factory) == before
+    # A cannot add an alias to B's customer either.
+    hijack = shops.a.post(f"/api/customers/{b_customer}/aliases", json={"alias": "Mehta ji"})
+    assert hijack.status_code == 404
+    assert _alias_rows(db_factory) == before
+
+
+def test_the_same_alias_key_in_two_shops_stays_apart(shops: TwoShops) -> None:
+    a_customer = _new_customer(shops.a, "Rakesh Sharma")
+    b_customer = _new_customer(shops.b, "Amit Sharma")
+    for client, customer in ((shops.a, a_customer), (shops.b, b_customer)):
+        response = client.post(f"/api/customers/{customer}/aliases", json={"alias": "Sharma ji"})
+        assert response.status_code == 201
+        assert response.json()["alias_key"] == "sarma"
+    # Each shop's summary shows only its own alias.
+    for client, customer in ((shops.a, a_customer), (shops.b, b_customer)):
+        rows = client.get("/api/customers/summary").json()
+        assert [(r["id"], [a["alias_display"] for a in r["aliases"]]) for r in rows] == [
+            (customer, ["Sharma ji"])
+        ]

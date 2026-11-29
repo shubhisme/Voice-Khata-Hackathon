@@ -61,6 +61,20 @@ CODES = [
     messages.INTENT_SEND_REMINDER,
     messages.INTENT_SET_LIMIT,
     messages.INTENT_ADD_CUSTOMER,
+    # Customer resolution and new customers (feature 04)
+    messages.ASK_CUSTOMER_CONFIRM,
+    messages.ASK_NEW_CUSTOMER,
+    messages.ASK_CUSTOMER_NUMBER,
+    messages.ASK_DUPLICATE_CUSTOMER,
+    messages.CUSTOMER_CREATED,
+    messages.CUSTOMER_NUMBER_LATER,
+    messages.CUSTOMER_NUMBER_SAVED,
+    messages.ADD_CUSTOMER_NO_NAME,
+    messages.NUMBER_TAKEN,
+    messages.OPTION_LAST_ITEM,
+    messages.OPTION_BALANCE_DUE,
+    messages.OPTION_BALANCE_ADVANCE,
+    messages.OPTION_BALANCE_CLEAR,
 ]
 DEVANAGARI = re.compile(r"[ऀ-ॿ]")
 GUJARATI = re.compile(r"[઀-૿]")
@@ -90,6 +104,7 @@ def test_scripts_follow_the_language(code: str) -> None:
 def test_turn_templates_use_only_their_documented_fields() -> None:
     fields = {"name": "N", "amount": "A", "balance": "B", "phrase": "P", "options": "O"}
     fields |= {"names": "N", "action": "X", "step": "07", "kind": "K", "old": "O", "new": "W"}
+    fields |= {"option": "O", "existing": "E", "item": "I", "number": "+91******3210"}
     for code in CODES:
         for language in Language:
             assert messages.message(code, language, text="t", **fields)

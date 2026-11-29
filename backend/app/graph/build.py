@@ -4,17 +4,23 @@
       ├─ add_udhaar / record_payment:
       │    extract_entries ─┬─> clarify_entry (pause) ─┐   (loops until every entry has a
       │                     │<─────────────────────────┘    valid amount and direction)
-      │                     └─> resolve_customer ─┬─> clarify_customer (pause) ─> resolve_customer
+      │                     └─> resolve_customer ─┬─> clarify_customer (pause, "which one?")
+      │                                           ├─> clarify_new_customer (pause, "naya?")
+      │                                           │     (both loop back until every entry has
+      │                                           │      a customer, or the turn is dropped)
       │                                           └─> resolve_dates -> credit_check -> persist
       │                                                 -> notify_customer
+      ├─ add_customer ───> extract_customer ─┬─> clarify_add_customer (pause: bad number,
+      │                                      │     or the name is already a customer)
+      │                                      └─> create_customer
       ├─ undo_last ──────> handle_undo
       ├─ correct_last ───> handle_correct (may pause for the amount)
-      └─ everything else (queries, reminders, limits, new customer, unknown)
+      └─ everything else (queries, reminders, limits, unknown)
     ... all paths end in compose_reply.
 
 Any outcome that stops a turn early (not found, no customer, cancelled, AI unavailable,
-save failed) goes straight to compose_reply. Stubs: resolve_customer (04), resolve_dates
-(05), credit_check (10), notify_customer (08).
+save failed) goes straight to compose_reply. Stubs: resolve_dates (05), credit_check (10),
+notify_customer (08).
 """
 
 from __future__ import annotations
@@ -26,7 +32,20 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from app.graph.state import ENTRY_INTENTS, TurnContext, TurnState, entries_of
-from app.nodes.clarify import clarify_customer, clarify_entry, first_ambiguous, first_issue
+from app.nodes.add_customer import (
+    clarify_add_customer,
+    create_customer,
+    extract_customer,
+    needs_question,
+)
+from app.nodes.clarify import (
+    clarify_customer,
+    clarify_entry,
+    clarify_new_customer,
+    first_ambiguous,
+    first_issue,
+    first_unknown,
+)
 from app.nodes.classify_intent import classify_intent
 from app.nodes.compose_reply import compose_reply
 from app.nodes.credit_check import credit_check
@@ -42,12 +61,16 @@ TurnGraph = CompiledStateGraph[TurnState, TurnContext, Any, Any]
 
 def route_intent(
     state: TurnState,
-) -> Literal["extract_entries", "handle_undo", "handle_correct", "compose_reply"]:
+) -> Literal[
+    "extract_entries", "extract_customer", "handle_undo", "handle_correct", "compose_reply"
+]:
     if state.get("outcome") is not None:
         return "compose_reply"
     intent = state.get("intent")
     if intent in ENTRY_INTENTS:
         return "extract_entries"
+    if intent == "add_customer":
+        return "extract_customer"
     if intent == "undo_last":
         return "handle_undo"
     if intent == "correct_last":
@@ -67,16 +90,26 @@ def route_entries(
 
 def route_customers(
     state: TurnState,
-) -> Literal["clarify_customer", "resolve_dates", "compose_reply"]:
+) -> Literal["clarify_customer", "clarify_new_customer", "resolve_dates", "compose_reply"]:
+    """ "Which one?" questions first, then "naya customer?": ambiguity among existing
+    customers never offers a new one before it has been asked about."""
     if state.get("outcome") is not None:
         return "compose_reply"
-    if first_ambiguous(entries_of(state)) is not None:
+    entries = entries_of(state)
+    if first_ambiguous(entries) is not None:
         return "clarify_customer"
+    if first_unknown(entries) is not None:
+        return "clarify_new_customer"
     return "resolve_dates"
 
 
-def route_after_customer_answer(state: TurnState) -> Literal["resolve_customer", "compose_reply"]:
-    return "compose_reply" if state.get("outcome") is not None else "resolve_customer"
+def route_new_customer(
+    state: TurnState,
+) -> Literal["clarify_add_customer", "create_customer", "compose_reply"]:
+    draft = state.get("new_customer")
+    if state.get("outcome") is not None or draft is None:
+        return "compose_reply"
+    return "clarify_add_customer" if needs_question(draft) else "create_customer"
 
 
 def route_after_persist(state: TurnState) -> Literal["notify_customer", "compose_reply"]:
@@ -92,6 +125,10 @@ def build_graph() -> StateGraph[TurnState, TurnContext, Any, Any]:
     graph.add_node("clarify_entry", clarify_entry)
     graph.add_node("resolve_customer", resolve_customer)
     graph.add_node("clarify_customer", clarify_customer)
+    graph.add_node("clarify_new_customer", clarify_new_customer)
+    graph.add_node("extract_customer", extract_customer)
+    graph.add_node("clarify_add_customer", clarify_add_customer)
+    graph.add_node("create_customer", create_customer)
     graph.add_node("resolve_dates", resolve_dates)
     graph.add_node("credit_check", credit_check)
     graph.add_node("persist", persist)
@@ -105,7 +142,11 @@ def build_graph() -> StateGraph[TurnState, TurnContext, Any, Any]:
     graph.add_conditional_edges("extract_entries", route_entries)
     graph.add_conditional_edges("clarify_entry", route_entries)
     graph.add_conditional_edges("resolve_customer", route_customers)
-    graph.add_conditional_edges("clarify_customer", route_after_customer_answer)
+    graph.add_conditional_edges("clarify_customer", route_customers)
+    graph.add_conditional_edges("clarify_new_customer", route_customers)
+    graph.add_conditional_edges("extract_customer", route_new_customer)
+    graph.add_conditional_edges("clarify_add_customer", route_new_customer)
+    graph.add_edge("create_customer", "compose_reply")
     graph.add_edge("resolve_dates", "credit_check")
     graph.add_edge("credit_check", "persist")
     graph.add_conditional_edges("persist", route_after_persist)

@@ -1,6 +1,7 @@
 """Customer of one shop. The first tenant-scoped table.
 
-Feature 04 adds aliases; feature 11 added ``area`` and ``seed_key`` and seeds customers.
+Feature 04 added aliases (``app.models.customer_alias``); feature 11 added ``area`` and
+``seed_key`` and seeds customers.
 """
 
 from __future__ import annotations

@@ -91,8 +91,9 @@ def test_two_shops_with_the_same_customer_name_stay_apart(api: Callable[[], Test
     a, b = api(), api()
     ids_a = shop_with(a, ("Anil Verma", None))
     ids_b = shop_with(b, ("Sunil Verma", None))
-    assert turn(a, "Sharma ji 450, Verma ji ke 100 udhaar")["status"] == "ok"  # no Sharma in A
-    assert a.get("/api/entries").json() == []  # all or nothing: Sharma not found, none saved
+    # No Sharma in A: it asks "Naya customer banayein?" and saves nothing while it asks.
+    assert turn(a, "Sharma ji 450, Verma ji ke 100 udhaar")["status"] == "clarify"
+    assert a.get("/api/entries").json() == []  # all or nothing
     card_a = turn(a, "Verma ji ke 100 udhaar")["cards"][0]
     card_b = turn(b, "Verma ji ke 200 udhaar")["cards"][0]
     assert card_a["customer_id"] == ids_a["Anil Verma"]

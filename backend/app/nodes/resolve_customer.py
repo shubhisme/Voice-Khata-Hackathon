@@ -1,73 +1,68 @@
-"""``resolve_customer``: STUB. Feature 04 (fuzzy customer resolution) replaces this node.
+"""``resolve_customer``: which customer each entry is for (feature 04).
 
-Deliberately minimal and safe. A spoken name matches a customer **only** when, compared
-case-insensitively in Roman script with the words ji, jee, sahab and bhai ignored:
+Loads the shop's roster and aliases through the shop-scoped session and calls the pure
+resolver (``app.services.resolve``) for every entry that has no customer yet:
 
-* it equals the customer's full name ("Rakesh Sharma ji" -> Rakesh Sharma), or
-* it is one word that is a word of exactly one customer's name ("Verma ji" -> Anil Verma).
+* ``match``: the entry gets the customer;
+* ``ambiguous``: the graph asks "which one?" (``clarify_customer``), with descriptors;
+* ``unknown``: the graph asks "Naya customer banayein?" (``clarify_new_customer``);
+* a name the LLM reported that does not occur in the utterance (03's grounding rule), or a
+  name with nothing left after honorifics are removed, is ``not_found``: nothing is saved,
+  nothing is created, and nobody is guessed.
 
-Several matches -> the graph asks "which one?" with name and area. No match (including any
-name in Devanagari or Gujarati script, and any name the LLM reported that is not in the
-utterance) -> the reply says the customer was not found and nothing is saved. It never
-creates a customer (04 does) and never attaches an entry to a guessed customer.
-
-It only sees the roster of the turn's shop (loaded through the shop-scoped session).
+It never attaches an entry to a guessed customer, and only ever sees the turn's own shop.
+Logs carry the kind of result and the rule, never the name.
 """
 
 from __future__ import annotations
 
-import re
+import logging
 import uuid
-from typing import Any, Final
+from typing import Any
 
 from langgraph.runtime import Runtime
 
-from app.graph.state import RosterEntry, TurnContext, TurnState, dump_entries, entries_of
+from app.graph.state import TurnContext, TurnState, dump_entries, entries_of
+from app.services import aliases
+from app.services.resolve import display_name, resolve
 
-IGNORED_WORDS: Final = frozenset({"ji", "jee", "sahab", "bhai"})
-_ROMAN_WORD = re.compile(r"^[a-z]+$")
-
-
-def _words(name: str) -> list[str] | None:
-    """Lowercased words without the ignored honorifics; None if not plain Roman script."""
-    words = [w for w in re.split(r"[\s.,]+", name.strip().lower()) if w]
-    if not words or not all(_ROMAN_WORD.match(w) for w in words):
-        return None
-    return [w for w in words if w not in IGNORED_WORDS]
-
-
-def stub_match(spoken: str, roster: list[RosterEntry]) -> list[str]:
-    """Ids of the roster customers that ``spoken`` names, under the stub rules above."""
-    words = _words(spoken)
-    if not words:
-        return []
-    full = [c["id"] for c in roster if _words(c["name"]) == words]
-    if full:
-        return full
-    if len(words) == 1:
-        return [c["id"] for c in roster if words[0] in (_words(c["name"]) or [])]
-    return []
+logger = logging.getLogger("voicekhata.resolve")
 
 
 def resolve_customer(state: TurnState, runtime: Runtime[TurnContext]) -> dict[str, Any]:
-    del runtime  # STUB (04): the roster snapshot in the state is all it uses
-    roster = state.get("roster", [])
+    db = runtime.context.db
+    roster = aliases.roster(db)
+    known = aliases.alias_rows(db)
     entries = entries_of(state)
     not_found: list[str] = []
     for entry in entries:
-        if entry.customer_id is not None:
-            continue
+        if entry.customer_id is not None or entry.resolution is not None:
+            continue  # already resolved, or waiting for an answer
         spoken = entry.customer_as_spoken or ""
-        ids = stub_match(spoken, roster) if entry.name_grounded else []
-        if len(ids) == 1:
-            entry.customer_id = uuid.UUID(ids[0])
-            entry.resolution = "matched"
-        elif ids:
-            entry.resolution = "ambiguous"
-            entry.candidate_ids = [uuid.UUID(i) for i in ids]
-        else:
+        if not entry.name_grounded:
             entry.resolution = "not_found"
             not_found.append(spoken)
+            continue
+        result = resolve(spoken, roster, known)
+        entry.normalized_key = result.normalized_key
+        logger.info(
+            "resolved: kind=%s rule=%s candidates=%d",
+            result.kind,
+            result.rule,
+            len(result.candidates),
+        )
+        if not result.normalized_key:
+            entry.resolution = "not_found"
+            not_found.append(spoken)
+        elif result.kind == "match" and result.customer_id is not None:
+            entry.customer_id = uuid.UUID(result.customer_id)
+            entry.resolution = "matched"
+        elif result.kind == "ambiguous":
+            entry.resolution = "ambiguous"
+            entry.candidate_ids = [uuid.UUID(c.customer_id) for c in result.candidates]
+        else:
+            entry.resolution = "unknown"
+            entry.new_customer_name = display_name(spoken)
     update: dict[str, Any] = {"entries": dump_entries(entries)}
     if not_found:
         update["outcome"] = "not_found"

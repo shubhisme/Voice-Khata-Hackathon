@@ -1,7 +1,10 @@
 """Clarifications: the graph pauses with LangGraph ``interrupt`` and resumes on the answer.
 
 ``clarify_entry`` asks about the first entry with a missing or doubtful amount or an unclear
-direction; ``clarify_customer`` asks "which Sharma?". Each node builds its question, then
+direction; ``clarify_customer`` asks "which Sharma?" (feature 04: each option with up to
+three descriptors, area, last item and balance from ``settle()``; one weak candidate is
+asked as "did you mean ...?"); ``clarify_new_customer`` asks "Naya customer banayein?" for a
+name nobody in the shop has. Each node builds its question, then
 calls ``interrupt``: the first run stops there and the question becomes the reply
 (``status="clarify"``). On the next message, ``app.graph.answers.parse_answer`` decides in
 code whether it answers the question; if so the graph resumes with
@@ -15,24 +18,42 @@ its options and the time it was asked (pending questions expire after 10 minutes
 from __future__ import annotations
 
 import uuid
-from typing import Any, Literal, TypedDict
+from typing import Any, Literal, NotRequired, TypedDict
 
 from langgraph.runtime import Runtime
 from langgraph.types import interrupt
+from sqlalchemy.orm import Session
 
 from app import messages
 from app.graph.state import ExtractedEntry, TurnContext, TurnState, dump_entries, entries_of
+from app.models import EntryKind, Language
 from app.nodes.common import language_of
+from app.services import ledger
 from app.services.ledger import MAX_ENTRY_PAISE
 from app.services.numbers import format_inr
+from app.services.resolve import display_name
+from app.services.settlement import settle
 
-PendingKind = Literal["amount", "amount_mismatch", "direction", "customer", "correct_amount"]
+PendingKind = Literal[
+    "amount",
+    "amount_mismatch",
+    "direction",
+    "customer",
+    "correct_amount",
+    # Feature 04
+    "new_customer",  # "Naya customer banayein?" for an entry's unknown name
+    "customer_number",  # add_customer: the number was not valid
+    "duplicate_customer",  # add_customer: the name is already a customer
+]
 
 
 class Option(TypedDict):
     customer_id: str
     name: str
     area: str | None
+    # Feature 04 descriptors (absent in questions asked before 04).
+    last_item: NotRequired[str | None]
+    balance_paise: NotRequired[int | None]
 
 
 class Pending(TypedDict):
@@ -46,10 +67,11 @@ class Pending(TypedDict):
 
 
 class Answer(TypedDict, total=False):
-    type: Literal["amount", "yes", "direction", "choice", "cancel"]
+    type: Literal["amount", "yes", "no", "direction", "choice", "cancel", "number", "skip"]
     amount_paise: int
     direction: Literal["udhaar", "payment"]
     customer_id: str
+    number: str  # customer_number: the digits as said; validated by the node
 
 
 def entry_issue(entry: ExtractedEntry) -> PendingKind | None:
@@ -137,24 +159,72 @@ def clarify_entry(state: TurnState, runtime: Runtime[TurnContext]) -> dict[str, 
     return {"entries": dump_entries(entries), "clarified": True}
 
 
-def customer_options(state: TurnState, entry: ExtractedEntry) -> list[Option]:
+def describe(db: Session, customer_id: uuid.UUID) -> tuple[str | None, int]:
+    """(last item, balance) for the "which one?" list: the first item of the customer's
+    latest live entry (if it has items), and the balance from ``settle()``."""
+    rows = ledger.customer_entries(db, customer_id)
+    reversed_ids = {r.reverses_entry_id for r in rows if r.kind is EntryKind.REVERSAL}
+    live = [r for r in rows if r.kind is not EntryKind.REVERSAL and r.id not in reversed_ids]
+    last_item: str | None = None
+    if live and live[-1].items:
+        first = live[-1].items[0]
+        name = first.get("name") if isinstance(first, dict) else None
+        last_item = name if isinstance(name, str) and name else None
+    return last_item, settle(rows).balance_paise
+
+
+def customer_options(
+    state: TurnState, entry: ExtractedEntry, db: Session | None = None
+) -> list[Option]:
     by_id = {c["id"]: c for c in state.get("roster", [])}
-    options = [
-        Option(customer_id=str(cid), name=by_id[str(cid)]["name"], area=by_id[str(cid)]["area"])
-        for cid in entry.candidate_ids
-        if str(cid) in by_id
-    ]
+    options: list[Option] = []
+    for cid in entry.candidate_ids:
+        row = by_id.get(str(cid))
+        if row is None:
+            continue
+        option = Option(customer_id=str(cid), name=row["name"], area=row["area"])
+        if db is not None:
+            option["last_item"], option["balance_paise"] = describe(db, cid)
+        options.append(option)
     return sorted(options, key=lambda o: (o["name"].lower(), o["area"] or "", o["customer_id"]))
 
 
+def _balance_descriptor(language: Language, balance: int) -> str:
+    if balance > 0:
+        return messages.message(messages.OPTION_BALANCE_DUE, language, balance=format_inr(balance))
+    if balance < 0:
+        return messages.message(
+            messages.OPTION_BALANCE_ADVANCE, language, balance=format_inr(-balance)
+        )
+    return messages.message(messages.OPTION_BALANCE_CLEAR, language)
+
+
+def option_text(language: Language, option: Option) -> str:
+    """ "Rakesh Sharma, Station Road, pichhli baar doodh, baaki ₹450": the name and up to
+    three descriptors."""
+    parts = [option["name"]]
+    if option["area"]:
+        parts.append(option["area"])
+    if option.get("last_item"):
+        parts.append(
+            messages.message(messages.OPTION_LAST_ITEM, language, item=option["last_item"] or "")
+        )
+    balance = option.get("balance_paise")
+    if balance is not None:
+        parts.append(_balance_descriptor(language, balance))
+    return ", ".join(parts)
+
+
 def customer_question(state: TurnState, entry: ExtractedEntry, options: list[Option]) -> str:
-    listed = "; ".join(
-        f"{n}) {o['name']}" + (f", {o['area']}" if o["area"] else "")
-        for n, o in enumerate(options, start=1)
-    )
+    language = language_of(state)
+    if len(options) == 1:
+        return messages.message(
+            messages.ASK_CUSTOMER_CONFIRM, language, option=option_text(language, options[0])
+        )
+    listed = "; ".join(f"{n}) {option_text(language, o)}" for n, o in enumerate(options, start=1))
     return messages.message(
         messages.ASK_CUSTOMER,
-        language_of(state),
+        language,
         name=entry.customer_as_spoken or "",
         options=listed,
     )
@@ -167,13 +237,33 @@ def first_ambiguous(entries: list[ExtractedEntry]) -> int | None:
     return None
 
 
+def first_unknown(entries: list[ExtractedEntry]) -> int | None:
+    for index, entry in enumerate(entries):
+        if entry.customer_id is None and entry.resolution == "unknown":
+            return index
+    return None
+
+
+def _same_name(entries: list[ExtractedEntry], asked: ExtractedEntry) -> list[ExtractedEntry]:
+    """The asked entry and every other entry of the turn waiting on the same spoken name,
+    so "Ramesh ji 100, Ramesh ji ne 50 wapas" asks once."""
+    return [
+        e
+        for e in entries
+        if e.customer_id is None
+        and e.resolution == asked.resolution
+        and e.normalized_key == asked.normalized_key
+        and e.candidate_ids == asked.candidate_ids
+    ]
+
+
 def clarify_customer(state: TurnState, runtime: Runtime[TurnContext]) -> dict[str, Any]:
     entries = entries_of(state)
     index = first_ambiguous(entries)
     if index is None:  # pragma: no cover - the router only sends an ambiguous entry
         return {}
     entry = entries[index]
-    options = customer_options(state, entry)
+    options = customer_options(state, entry, runtime.context.db)
     pending = _pending(
         state,
         runtime,
@@ -185,9 +275,42 @@ def clarify_customer(state: TurnState, runtime: Runtime[TurnContext]) -> dict[st
     answer: Answer = interrupt(pending)
     if answer.get("type") == "cancel":
         return {"outcome": "cancelled"}
+    group = _same_name(entries, entry)
+    if answer.get("type") == "no" and len(options) == 1:
+        # "Did you mean Rakesh Sharma?" "nahi": then nobody here is meant; offer a new one.
+        for e in group:
+            e.resolution = "unknown"
+            e.candidate_ids = []
+            e.new_customer_name = display_name(e.customer_as_spoken or "")
+        return {"entries": dump_entries(entries), "clarified": True}
     chosen = answer.get("customer_id")
     if chosen is not None and chosen in {o["customer_id"] for o in options}:
-        entry.customer_id = uuid.UUID(chosen)
-        entry.resolution = "matched"
-        entry.candidate_ids = []
+        for e in group:
+            e.customer_id = uuid.UUID(chosen)
+            e.resolution = "matched"
+            e.candidate_ids = []
+            e.remember_alias = True  # persist stores the spoken form for this customer
+    return {"entries": dump_entries(entries), "clarified": True}
+
+
+def new_customer_question(state: TurnState, entry: ExtractedEntry) -> str:
+    return messages.message(
+        messages.ASK_NEW_CUSTOMER, language_of(state), name=entry.new_customer_name or ""
+    )
+
+
+def clarify_new_customer(state: TurnState, runtime: Runtime[TurnContext]) -> dict[str, Any]:
+    """ "Naya customer banayein?" haan: persist creates the customer (number NULL) and saves
+    the entry under the original ``turn_id``. nahi: the turn is dropped, nothing is saved."""
+    entries = entries_of(state)
+    index = first_unknown(entries)
+    if index is None:  # pragma: no cover - the router only sends an unknown entry
+        return {}
+    entry = entries[index]
+    pending = _pending(state, runtime, "new_customer", index, new_customer_question(state, entry))
+    answer: Answer = interrupt(pending)
+    if answer.get("type") != "yes":
+        return {"outcome": "cancelled"}
+    for e in _same_name(entries, entry):
+        e.resolution = "new"
     return {"entries": dump_entries(entries), "clarified": True}

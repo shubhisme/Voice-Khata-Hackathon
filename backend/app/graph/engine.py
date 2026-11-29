@@ -13,8 +13,9 @@ For each message:
    is cleared, and the message starts a new turn.
 
 Transaction: the graph's nodes only flush. After the graph returns, this commits if the
-turn wrote something (saved, undone, corrected) and rolls back otherwise, including on any
-error. A turn therefore saves all of its entries or none.
+turn wrote something (saved, undone, corrected, customer created) and rolls back otherwise,
+including on any error. A turn therefore saves all of its entries (and any customers and
+aliases it created) or none.
 """
 
 from __future__ import annotations
@@ -47,7 +48,7 @@ from app.services.llm import StructuredLlm, llm_from_settings
 logger = logging.getLogger("voicekhata.turn")
 
 PENDING_TTL: Final = timedelta(minutes=10)
-WRITES: Final = frozenset({"saved", "undone", "corrected"})
+WRITES: Final = frozenset({"saved", "undone", "corrected", "customer_created"})
 ERROR_OUTCOMES: Final = frozenset({"ai_unavailable", "save_failed"})
 
 
@@ -163,6 +164,9 @@ class TurnEngine:
             "not_found": [],
             "saved": [],
             "reversal": None,
+            "created": [],
+            "new_customer": None,
+            "taken_by": None,
             "clarified": False,
             "cards": [],
         }

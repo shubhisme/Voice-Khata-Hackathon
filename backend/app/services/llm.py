@@ -13,7 +13,14 @@ from __future__ import annotations
 import logging
 from typing import Annotated, Any, Literal, Protocol, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationError,
+    model_validator,
+)
 
 from app.config import Settings
 from app.graph.state import INTENTS, Intent
@@ -67,12 +74,36 @@ class LlmEntry(BaseModel):
     note: Annotated[str, StringConstraints(max_length=200)] | None = None
 
 
-class LlmExtraction(BaseModel):
-    """What ``extract_v1`` asks for."""
+class LlmNewCustomer(BaseModel):
+    """A customer the shopkeeper asks to add (feature 04). Every value is checked in code:
+    the name and the area must occur in the message, and the number is read by code."""
 
     model_config = ConfigDict(extra="ignore")
 
-    entries: Annotated[list[LlmEntry], Field(min_length=1, max_length=10)]
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)] = (
+        Field(description="The new customer's name exactly as written in the message")
+    )
+    area: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] | None = None
+    whatsapp_number: Annotated[str, StringConstraints(max_length=25)] | None = Field(
+        default=None, description="The phone number exactly as written, if any"
+    )
+
+
+class LlmExtraction(BaseModel):
+    """What ``extract_v2`` asks for (``extract_v1`` had ``entries`` only, at least one)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    entries: Annotated[list[LlmEntry], Field(max_length=10)] = Field(default_factory=list)
+    new_customer: LlmNewCustomer | None = None
+
+    @model_validator(mode="after")
+    def _not_empty(self) -> LlmExtraction:
+        # An answer with neither entries nor a new customer read nothing: it fails
+        # validation, so call_structured retries once and then the rules take over.
+        if not self.entries and self.new_customer is None:
+            raise ValueError("empty extraction")
+        return self
 
 
 # ---------------------------------------------------------------------------- client

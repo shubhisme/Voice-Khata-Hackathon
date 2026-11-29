@@ -70,6 +70,20 @@ INTENT_DAILY_SUMMARY: Final = "intent_daily_summary"
 INTENT_SEND_REMINDER: Final = "intent_send_reminder"
 INTENT_SET_LIMIT: Final = "intent_set_limit"
 INTENT_ADD_CUSTOMER: Final = "intent_add_customer"
+# Customer resolution and new customers (feature 04).
+ASK_CUSTOMER_CONFIRM: Final = "ask_customer_confirm"
+ASK_NEW_CUSTOMER: Final = "ask_new_customer"
+ASK_CUSTOMER_NUMBER: Final = "ask_customer_number"
+ASK_DUPLICATE_CUSTOMER: Final = "ask_duplicate_customer"
+CUSTOMER_CREATED: Final = "customer_created"
+CUSTOMER_NUMBER_LATER: Final = "customer_number_later"
+CUSTOMER_NUMBER_SAVED: Final = "customer_number_saved"
+ADD_CUSTOMER_NO_NAME: Final = "add_customer_no_name"
+NUMBER_TAKEN: Final = "number_taken"
+OPTION_LAST_ITEM: Final = "option_last_item"
+OPTION_BALANCE_DUE: Final = "option_balance_due"
+OPTION_BALANCE_ADVANCE: Final = "option_balance_advance"
+OPTION_BALANCE_CLEAR: Final = "option_balance_clear"
 
 CATALOGUE: Final[dict[str, dict[Language, str]]] = {
     STUB_REPLY: {
@@ -253,21 +267,16 @@ CATALOGUE: Final[dict[str, dict[Language, str]]] = {
     },
     CUSTOMER_NOT_FOUND: {
         Language.HINGLISH: (
-            '"{names}" naam ka customer nahi mila, isliye kuch save nahi kiya. Abhi naam '
-            "list jaisa hi boliye; behtar naam pehchaan step 04 mein aayegi."
+            '"{names}" naam theek se samajh nahi aaya, isliye kuch save nahi kiya. Naam ke '
+            "saath dobara boliye."
         ),
         Language.HINDI: (
-            '"{names}" नाम का ग्राहक नहीं मिला, इसलिए कुछ सेव नहीं किया। अभी नाम सूची जैसा '
-            "ही बोलिए; बेहतर नाम पहचान स्टेप 04 में आएगी।"
+            '"{names}" नाम ठीक से समझ नहीं आया, इसलिए कुछ सेव नहीं किया। नाम के साथ दोबारा बोलिए।'
         ),
         Language.MARATHI: (
-            '"{names}" नावाचा ग्राहक सापडला नाही, म्हणून काहीही सेव्ह केले नाही. सध्या नाव '
-            "यादीतल्यासारखेच सांगा; चांगली नाव ओळख स्टेप 04 मध्ये येईल."
+            '"{names}" नाव नीट समजले नाही, म्हणून काहीही सेव्ह केले नाही. नावासह पुन्हा सांगा.'
         ),
-        Language.GUJARATI: (
-            '"{names}" નામનો ગ્રાહક મળ્યો નહીં, એટલે કંઈ સેવ કર્યું નથી. હમણાં નામ યાદી '
-            "જેવું જ બોલો; સારી નામ ઓળખ સ્ટેપ 04 માં આવશે."
-        ),
+        Language.GUJARATI: ('"{names}" નામ બરાબર સમજાયું નહીં, એટલે કંઈ સેવ કર્યું નથી. નામ સાથે ફરી બોલો.'),
     },
     NO_CUSTOMER: {
         Language.HINGLISH: (
@@ -419,6 +428,114 @@ CATALOGUE: Final[dict[str, dict[Language, str]]] = {
         Language.HINDI: "नया ग्राहक जोड़ना",
         Language.MARATHI: "नवीन ग्राहक जोडणे",
         Language.GUJARATI: "નવો ગ્રાહક ઉમેરવો",
+    },
+    ASK_CUSTOMER_CONFIRM: {
+        Language.HINGLISH: 'Kya aap {option} ki baat kar rahe hain? "haan" ya "nahi" boliye.',
+        Language.HINDI: 'क्या आप {option} की बात कर रहे हैं? "हां" या "नहीं" बोलिए।',
+        Language.MARATHI: 'तुम्ही {option} यांच्याबद्दल बोलत आहात का? "हो" किंवा "नाही" सांगा.',
+        Language.GUJARATI: 'શું તમે {option} ની વાત કરો છો? "હા" અથવા "ના" બોલો.',
+    },
+    ASK_NEW_CUSTOMER: {
+        Language.HINGLISH: (
+            '"{name}" naam ka koi customer nahi hai. Naya customer banayein? "haan" ya "nahi" '
+            "boliye."
+        ),
+        Language.HINDI: '"{name}" नाम का कोई ग्राहक नहीं है। नया ग्राहक बनाएं? "हां" या "नहीं" बोलिए।',
+        Language.MARATHI: (
+            '"{name}" नावाचा कोणताही ग्राहक नाही. नवीन ग्राहक बनवायचा? "हो" किंवा "नाही" सांगा.'
+        ),
+        Language.GUJARATI: '"{name}" નામનો કોઈ ગ્રાહક નથી. નવો ગ્રાહક બનાવીએ? "હા" અથવા "ના" બોલો.',
+    },
+    ASK_CUSTOMER_NUMBER: {
+        Language.HINGLISH: (
+            'Yeh number sahi nahi laga. 10 ankon ka mobile number boliye, ya "bina number" boliye.'
+        ),
+        Language.HINDI: ('यह नंबर सही नहीं लगा। 10 अंकों का मोबाइल नंबर बोलिए, या "बिना नंबर" बोलिए।'),
+        Language.MARATHI: (
+            'हा नंबर बरोबर वाटला नाही. 10 अंकी मोबाइल नंबर सांगा, किंवा "नंबरशिवाय" सांगा.'
+        ),
+        Language.GUJARATI: ('આ નંબર સાચો લાગ્યો નહીં. 10 અંકનો મોબાઇલ નંબર બોલો, અથવા "નંબર વગર" બોલો.'),
+    },
+    ASK_DUPLICATE_CUSTOMER: {
+        Language.HINGLISH: (
+            '{existing} pehle se hai. Phir bhi naya customer "{name}" banayein? "haan" ya '
+            '"nahi" boliye.'
+        ),
+        Language.HINDI: (
+            '{existing} पहले से है। फिर भी नया ग्राहक "{name}" बनाएं? "हां" या "नहीं" बोलिए।'
+        ),
+        Language.MARATHI: (
+            '{existing} आधीच आहेत. तरीही नवीन ग्राहक "{name}" बनवायचा? "हो" किंवा "नाही" सांगा.'
+        ),
+        Language.GUJARATI: (
+            '{existing} પહેલેથી છે. છતાં નવો ગ્રાહક "{name}" બનાવીએ? "હા" અથવા "ના" બોલો.'
+        ),
+    },
+    CUSTOMER_CREATED: {
+        Language.HINGLISH: "{name}: naya customer bana diya.",
+        Language.HINDI: "{name}: नया ग्राहक बना दिया।",
+        Language.MARATHI: "{name}: नवीन ग्राहक तयार केला.",
+        Language.GUJARATI: "{name}: નવો ગ્રાહક બનાવ્યો.",
+    },
+    CUSTOMER_NUMBER_LATER: {
+        Language.HINGLISH: "WhatsApp number baad mein jod sakte hain.",
+        Language.HINDI: "WhatsApp नंबर बाद में जोड़ सकते हैं।",
+        Language.MARATHI: "WhatsApp नंबर नंतर जोडता येईल.",
+        Language.GUJARATI: "WhatsApp નંબર પછી ઉમેરી શકાય.",
+    },
+    CUSTOMER_NUMBER_SAVED: {
+        Language.HINGLISH: "WhatsApp number {number} save kiya.",
+        Language.HINDI: "WhatsApp नंबर {number} सेव किया।",
+        Language.MARATHI: "WhatsApp नंबर {number} सेव्ह केला.",
+        Language.GUJARATI: "WhatsApp નંબર {number} સેવ કર્યો.",
+    },
+    ADD_CUSTOMER_NO_NAME: {
+        Language.HINGLISH: (
+            "Naye customer ka naam samajh nahi aaya, kuch save nahi kiya. Aise boliye: Naya "
+            "customer Ramesh Yadav, Station Road."
+        ),
+        Language.HINDI: (
+            "नए ग्राहक का नाम समझ नहीं आया, कुछ सेव नहीं किया। ऐसे बोलिए: नया ग्राहक रमेश यादव, स्टेशन रोड।"
+        ),
+        Language.MARATHI: (
+            "नवीन ग्राहकाचे नाव समजले नाही, काहीही सेव्ह केले नाही. असे सांगा: नवीन ग्राहक रमेश "
+            "यादव, स्टेशन रोड."
+        ),
+        Language.GUJARATI: (
+            "નવા ગ્રાહકનું નામ સમજાયું નહીં, કંઈ સેવ કર્યું નથી. આમ બોલો: નવો ગ્રાહક રમેશ યાદવ, સ્ટેશન રોડ."
+        ),
+    },
+    NUMBER_TAKEN: {
+        Language.HINGLISH: (
+            "Yeh WhatsApp number pehle se {name} ke paas hai, isliye kuch save nahi kiya."
+        ),
+        Language.HINDI: "यह WhatsApp नंबर पहले से {name} के पास है, इसलिए कुछ सेव नहीं किया।",
+        Language.MARATHI: "हा WhatsApp नंबर आधीच {name} यांचा आहे, म्हणून काहीही सेव्ह केले नाही.",
+        Language.GUJARATI: "આ WhatsApp નંબર પહેલેથી {name} નો છે, એટલે કંઈ સેવ કર્યું નથી.",
+    },
+    OPTION_LAST_ITEM: {
+        Language.HINGLISH: "pichhli baar {item}",
+        Language.HINDI: "पिछली बार {item}",
+        Language.MARATHI: "मागच्या वेळी {item}",
+        Language.GUJARATI: "છેલ્લે {item}",
+    },
+    OPTION_BALANCE_DUE: {
+        Language.HINGLISH: "baaki {balance}",
+        Language.HINDI: "बाकी {balance}",
+        Language.MARATHI: "बाकी {balance}",
+        Language.GUJARATI: "બાકી {balance}",
+    },
+    OPTION_BALANCE_ADVANCE: {
+        Language.HINGLISH: "{balance} advance",
+        Language.HINDI: "{balance} एडवांस",
+        Language.MARATHI: "{balance} आगाऊ",
+        Language.GUJARATI: "{balance} એડવાન્સ",
+    },
+    OPTION_BALANCE_CLEAR: {
+        Language.HINGLISH: "hisaab barabar",
+        Language.HINDI: "हिसाब बराबर",
+        Language.MARATHI: "हिशेब पूर्ण",
+        Language.GUJARATI: "હિસાબ બરાબર",
     },
 }
 

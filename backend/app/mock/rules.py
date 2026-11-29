@@ -41,6 +41,7 @@ from app.services.numbers import (
     match_key,
     tokenize,
 )
+from app.services.resolve import normalize_name, word_keys
 
 Role = Literal["possessive", "recipient", "agent"]
 
@@ -55,7 +56,7 @@ def _keys(*words: str) -> frozenset[str]:
 ROMAN_HONORIFICS: Final = _keys(
     "ji", "jee", "sahab", "saheb", "sahib", "bhai", "bhaiya", "bhaiyya", "didi", "bhabhi",
     "behen", "behenji", "kaka", "kaki", "chacha", "chachi", "mama", "mami", "uncle", "aunty",
-    "seth", "sethji", "tai", "dada",
+    "seth", "sethji", "tai", "dada", "bhau", "mausi", "ben", "auntie",
 )  # fmt: skip
 # Indic honorifics, with the canonical form shown in ``customer_as_spoken``. "या" is the
 # Marathi respectful pronoun of "Nitin Kale यांचे": an anchor with nothing to show.
@@ -316,13 +317,23 @@ def _honorific_anchors(text: str, tokens: list[Token]) -> list[_Anchor]:
     return anchors
 
 
+def _token_key(token: Token) -> str | None:
+    """The phonetic key of one token, honorific or case ending removed ("Sharmaji",
+    "शर्मांचे" -> "sarma"); None when nothing name-like is left."""
+    keys = word_keys(token.text)
+    return keys[0] if len(keys) == 1 else None
+
+
 def _roster_anchors(
     text: str, tokens: list[Token], roster_names: list[str], taken: set[int]
 ) -> list[_Anchor]:
-    """Mentions without an honorific: a roster name ("Rakesh Sharma ne"), or a capitalised
-    Roman word followed by a postposition ("Ramu ke 50")."""
-    full_names = [[match_key(p) for p in name.split()] for name in roster_names]
+    """Mentions without a separate honorific: a roster name ("Rakesh Sharma ne", in any
+    script: "अमित शर्मा के"), a roster word with an honorific glued on ("sharmaji 450",
+    "शर्माजी"), or a roster word or capitalised Roman word followed by a postposition
+    ("Ramu ke 50", "शर्मा के 450"). Names are compared by phonetic key (feature 04)."""
+    full_names = [k for k in (word_keys(name) for name in roster_names) if k]
     name_tokens = {part for parts in full_names for part in parts}
+    keys = [_token_key(t) if t.kind == "word" and t.key not in _STOP else None for t in tokens]
     anchors: list[_Anchor] = []
     i = 0
     while i < len(tokens):
@@ -332,12 +343,7 @@ def _roster_anchors(
         matched = 0
         for parts in full_names:
             n = len(parts)
-            window = tokens[i : i + n]
-            if (
-                n > matched
-                and [t.key for t in window] == parts
-                and not taken & set(range(i, i + n))
-            ):
+            if n > matched and keys[i : i + n] == parts and not taken & set(range(i, i + n)):
                 matched = n
         if matched:
             start = _extend_left(tokens, i, i + matched, taken)
@@ -349,15 +355,22 @@ def _roster_anchors(
             continue
         token = tokens[i]
         role, end = _role_after(tokens, i + 1)
-        is_known = token.key in name_tokens
+        is_known = keys[i] is not None and keys[i] in name_tokens
+        glued = is_known and match_key(token.text) != _strip_key(token)
         is_capitalised = bool(_ROMAN.match(token.key)) and token.text[:1].isupper()
-        if role is not None and _name_like(token) and (is_known or is_capitalised):
+        if _name_like(token) and (glued or (role is not None and (is_known or is_capitalised))):
             start = _extend_left(tokens, i, i + 1, taken)
             anchors.append(_Anchor(start, i + 1, end, _span(text, tokens, start, i + 1), role))
             i = end
             continue
         i += 1
     return anchors
+
+
+def _strip_key(token: Token) -> str:
+    """The token's match key with a glued honorific or case ending removed."""
+    words = normalize_name(token.text)
+    return words[0] if len(words) == 1 else token.key
 
 
 def _extend_left(tokens: list[Token], start: int, end: int, taken: set[int]) -> int:
@@ -623,6 +636,162 @@ def is_bare_answer(text: str) -> bool:
         return True
     words = [t for t in tokenize(text) if t.kind == "word"]
     return bool(words) and len(words) <= 3 and all(t.key in YES | NEGATION for t in words)
+
+
+# ------------------------------------------------------------- add_customer (04)
+
+NUMBER_WORDS: Final = _keys(
+    "number", "no", "nambar", "numbar", "mobile", "phone", "whatsapp", "नंबर", "नम्बर",
+    "मोबाइल", "मोबाईल", "फोन", "फ़ोन", "નંબર", "મોબાઇલ", "ફોન",
+)  # fmt: skip
+# "no" is left out here: "Gali No. 3" is an address, not a phone number.
+PHONE_CUES: Final = NUMBER_WORDS - _keys("no")
+# Words around a new customer's name that are not part of it.
+ADD_CUSTOMER_CUES: Final = (
+    NEW_WORDS
+    | CUSTOMER_WORDS
+    | ADD_WORDS
+    | _keys(
+        "banao", "banaiye", "banayein", "banado", "jod", "jodna", "jodiye", "naam", "name",
+        "बनाओ", "बनाइए", "बनाएं", "जोड़ें", "जोडो", "जोडून", "बनवा", "नाम", "नाव", "बनाव",
+        "બનાવો", "ઉમેરો", "નામ", "karo", "kar", "do", "please", "करो", "करा", "કરો",
+    )
+)  # fmt: skip
+AREA_CUES: Final = _keys(
+    "area", "ilaka", "ilaaka", "इलाका", "एरिया", "भाग", "परिसर", "વિસ્તાર", "એરિયા", "wale",
+    "wala", "wali", "वाले", "वाला", "વાળા", "rehte", "रहते", "राहतात", "રહે", "mein", "me",
+    "में", "मध्ये", "માં",
+)  # fmt: skip
+# The last word of a locality: when a name run ends with one ("Ramesh Yadav Station Road"),
+# the word before it starts the area.
+AREA_SUFFIXES: Final = _keys(
+    "road", "rd", "nagar", "chowk", "peth", "bazaar", "bazar", "market", "colony", "lane",
+    "marg", "gali", "society", "yard", "mohalla", "रोड", "नगर", "चौक", "पेठ", "बाजार", "बाज़ार",
+    "कॉलोनी", "गली", "मार्ग", "सोसायटी", "रोड़", "રોડ", "નગર", "ચોક", "બજાર", "સોસાયટી",
+    "ગલી", "માર્ગ",
+)  # fmt: skip
+# A phone number as typed or dictated: 7-15 digits, optionally with + and spaces or dashes.
+NUMBER_RUN: Final = re.compile(
+    r"\+?[0-9\u0966-\u096f\u0ae6-\u0aef](?:[ -]?[0-9\u0966-\u096f\u0ae6-\u0aef]){6,14}"
+)
+MAX_NAME_WORDS: Final = 4
+_SEGMENT: Final = re.compile(r"[,;:।\n]")
+
+
+def number_span(text: str) -> tuple[int, int] | None:
+    """Where the phone number is: a 7-15 digit run, or any digits right after a number word
+    ("number 12345", which is then asked about, never dropped)."""
+    found = NUMBER_RUN.search(text)
+    if found:
+        return found.start(), found.end()
+    tokens = tokenize(text)
+    for k, token in enumerate(tokens[:-1]):
+        if token.kind == "word" and token.key in PHONE_CUES and tokens[k + 1].kind == "num":
+            end = k + 1
+            while end + 1 < len(tokens) and tokens[end + 1].kind == "num":
+                end += 1
+            return tokens[k + 1].start, tokens[end].end
+    return None
+
+
+@dataclass(frozen=True)
+class NewCustomerParse:
+    name: str | None  # as written (honorifics are removed later, by resolve.display_name)
+    area: str | None
+    number_text: str | None  # the digits as written; validated by the caller
+
+
+def _name_word(token: Token) -> bool:
+    return (
+        token.kind == "word"
+        and token.key not in ADD_CUSTOMER_CUES
+        and token.key not in NUMBER_WORDS
+        and token.key not in AREA_CUES
+        and token.key not in CONNECTORS
+        and token.key not in frozenset(POSTPOSITION_ROLES)
+    )
+
+
+def _runs(tokens: list[Token]) -> list[tuple[int, int]]:
+    """Maximal runs of name-like word tokens, as (start, end) token indexes."""
+    runs: list[tuple[int, int]] = []
+    start: int | None = None
+    for k, token in enumerate([*tokens, Token("punct", "", "", 0, 0)]):
+        if _name_word(token):
+            start = k if start is None else start
+        elif start is not None:
+            runs.append((start, k))
+            start = None
+    return runs
+
+
+def _clean_area(text: str) -> str | None:
+    tokens = [t for t in tokenize(text) if t.kind in ("word", "num")]
+    kept = [t for t in tokens if t.key not in AREA_CUES and t.key not in NUMBER_WORDS]
+    if not kept or not any(t.kind == "word" for t in kept):
+        return None
+    return text[kept[0].start : kept[-1].end][:60]
+
+
+def extract_new_customer(text: str) -> NewCustomerParse:
+    """Name, area and number of "Naya customer Ramesh Yadav, Station Road, number 98...".
+
+    The number is any 7-15 digit run. The name is the first run of name-like words in the
+    clause with the cue ("naya customer", "नवीन ग्राहक", "નવો ગ્રાહક"), after the cue if
+    there is one there, else before it ("Ramesh ko naya customer banao"), else the next
+    clause. The area is the next clause with words left, or the end of the name run if it
+    ends in a locality word ("... Station Road"). Missing parts are None, never guessed.
+    """
+    span = number_span(text)
+    number_text = text[span[0] : span[1]].strip() if span else None
+    rest = text[: span[0]] + " " * (span[1] - span[0]) + text[span[1] :] if span else text
+    clauses: list[tuple[int, str]] = []
+    offset = 0
+    for piece in _SEGMENT.split(rest):
+        clauses.append((offset, piece))
+        offset += len(piece) + 1
+    cue_at = next(
+        (
+            n
+            for n, (_, piece) in enumerate(clauses)
+            if any(t.key in ADD_CUSTOMER_CUES for t in tokenize(piece) if t.kind == "word")
+        ),
+        0,
+    )
+    name: str | None = None
+    area: str | None = None
+    name_clause = cue_at
+    for n in (cue_at, *range(cue_at + 1, len(clauses))):
+        _, piece = clauses[n]
+        tokens = tokenize(piece)
+        runs = _runs(tokens)
+        if not runs:
+            continue
+        cue_index = next(
+            (k for k, t in enumerate(tokens) if t.kind == "word" and t.key in ADD_CUSTOMER_CUES),
+            None,
+        )
+        after = [r for r in runs if cue_index is None or r[0] > cue_index]
+        start, end = (after or runs)[0]
+        end = min(end, start + MAX_NAME_WORDS + 2)
+        words = tokens[start:end]
+        split = next(
+            (k for k in range(2, len(words)) if words[k].key in AREA_SUFFIXES),
+            None,
+        )
+        if split is not None:  # "Ramesh Yadav Station Road": the area starts at "Station"
+            area = piece[words[split - 1].start : words[-1].end]
+            words = words[: split - 1]
+        words = words[:MAX_NAME_WORDS]
+        name = piece[words[0].start : words[-1].end]
+        name_clause = n
+        break
+    if area is None:
+        for _, piece in clauses[name_clause + 1 :]:
+            area = _clean_area(piece)
+            if area:
+                break
+    return NewCustomerParse(name=name, area=area, number_text=number_text)
 
 
 def parse(text: str, roster_names: list[str]) -> RuleParse:

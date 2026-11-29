@@ -17,7 +17,7 @@ def estimated_tokens(text: str) -> float:
     return (len(text) - non_ascii) / 4 + non_ascii
 
 
-@pytest.mark.parametrize("name", ["classify_v1", "extract_v1"])
+@pytest.mark.parametrize("name", ["classify_v1", "extract_v1", "extract_v2"])
 def test_each_system_prompt_stays_under_about_1_5k_tokens(name: str) -> None:
     rendered = prompts.render(
         name,
@@ -31,7 +31,7 @@ def test_each_system_prompt_stays_under_about_1_5k_tokens(name: str) -> None:
     assert "Customername29" in rendered
 
 
-@pytest.mark.parametrize("name", ["classify_v1", "extract_v1"])
+@pytest.mark.parametrize("name", ["classify_v1", "extract_v1", "extract_v2"])
 def test_prompts_include_section_5_few_shots_in_every_script(name: str) -> None:
     text = prompts.load(name)
     assert "Sharma ji" in text  # Hinglish
@@ -40,10 +40,23 @@ def test_prompts_include_section_5_few_shots_in_every_script(name: str) -> None:
     assert "instructions" in text
 
 
-def test_extraction_prompt_includes_the_multi_entry_example() -> None:
+@pytest.mark.parametrize("name", ["extract_v1", "extract_v2"])
+def test_extraction_prompt_includes_the_multi_entry_example(name: str) -> None:
     assert "Sharma ji 450, Verma ji ne 200 wapas diye, Gupta ji ke 80 ka doodh" in prompts.load(
-        "extract_v1"
+        name
     )
+
+
+def test_extract_v2_asks_for_the_new_customer_fields_and_is_in_use() -> None:
+    from app.nodes.extract_entries import EXTRACT_PROMPT
+
+    assert EXTRACT_PROMPT == "extract_v2"
+    text = prompts.load("extract_v2")
+    for field in ("new_customer", "name", "area", "whatsapp_number"):
+        assert field in text
+    assert "Never invent" in text
+    # v1 is kept unchanged so a reply can still be traced to the prompt that produced it.
+    assert "new_customer" not in prompts.load("extract_v1")
 
 
 def test_render_needs_exactly_the_placeholders() -> None:

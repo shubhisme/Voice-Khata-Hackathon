@@ -3,7 +3,8 @@
 Mock mode (and the real-mode fallback): ``app.mock.rules.extract``, where the number parser
 is the amount source.
 
-Real mode: Groq with structured output (``extract_v1``), one retry, then the rules. Every
+Real mode: Groq with structured output (``extract_v2``; v1 is kept for traceability), one
+retry, then the rules. Every
 LLM entry is checked in code before it is used (``reconcile``):
 
 * the amount the LLM quotes (``amount_spoken``) must occur in the utterance, the number
@@ -30,6 +31,8 @@ from app.services.llm import LlmEntry, LlmExtraction, call_structured
 from app.services.numbers import find_amount_runs, rupees_to_paise, tokenize
 
 logger = logging.getLogger("voicekhata.extract")
+
+EXTRACT_PROMPT = "extract_v2"  # feature 04 added new_customer; v1 stays for old traces
 
 
 def _keys(text: str) -> list[str]:
@@ -95,11 +98,13 @@ def extract_entries(state: TurnState, runtime: Runtime[TurnContext]) -> dict[str
         result = call_structured(
             llm,
             LlmExtraction,
-            prompts.render("extract_v1", **prompt_values(state, runtime)),
+            prompts.render(EXTRACT_PROMPT, **prompt_values(state, runtime)),
             prompts.user_message(text),
             purpose="extract",
         )
-        if result is not None:
+        # v2 allows an empty list (for add_customer). For an udhaar or payment it means the
+        # LLM read nothing, which counts as a failure, as v1's "at least one entry" did.
+        if result is not None and result.entries:
             entries = [reconcile(e, text) for e in result.entries]
         else:
             source = "rules_fallback"  # add/payment are in the fallback's scope
