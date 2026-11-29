@@ -19,3 +19,7 @@ def resolve_public_base_url(
     if ngrok_url:
         return ngrok_url.rstrip("/"), "ngrok"
     return LOCALHOST_BASE_URL, "localhost"
+
+
+# Feature 08: Twilio's delivery-status callback (signature-validated like the inbound route).
+TWILIO_STATUS_WEBHOOK_PATH = "/webhooks/twilio/status"

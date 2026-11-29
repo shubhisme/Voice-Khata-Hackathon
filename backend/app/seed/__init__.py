@@ -10,6 +10,9 @@ skips it.
   customer that has **no entries yet**, only through ``app.services.ledger``, and never
   appended to existing history: the ledger is append-only, so extra rows could not be cleaned up.
   Customers, phones and history for one shop are written in one transaction scoped to it.
+* Feature 08 realises the plan's ``has_verified`` / ``has_disputed`` customers
+  (``app/seed/confirmations.py``): a mock confirmation, the customer's "OK" or "Galat hai",
+  and the event, only for a customer with no outbound messages yet.
 """
 
 from __future__ import annotations
@@ -25,6 +28,7 @@ from app.config import Settings, get_settings
 from app.log import mask_email
 from app.models import Customer, Entry, Language, Shop
 from app.security import hash_password
+from app.seed.confirmations import realise_confirmations
 from app.seed.data import SEED_SHOPS, SeedShopPlan, plan_summary
 from app.seed.history import IST, apply_history, ist_today, plan_shop_history
 from app.seed.phones import assign_demo_phones, parse_demo_phones
@@ -66,7 +70,9 @@ DEMO_SHOPS: tuple[DemoShop, ...] = (
 @dataclass(frozen=True, slots=True)
 class SeedResult:
     """Rows created by one run, per table. ``created`` is their total; a re-run is all zeros.
-    ``phones`` counts WhatsApp numbers set on existing customers (updates, not new rows)."""
+    ``phones`` counts WhatsApp numbers set on existing customers (updates, not new rows).
+    ``confirmations`` counts entries given a demo verified/disputed state (feature 08); their
+    message rows are demo dressing and are not counted in ``created``."""
 
     created: int
     skipped_reason: str | None
@@ -74,6 +80,7 @@ class SeedResult:
     customers: int = 0
     entries: int = 0
     phones: int = 0
+    confirmations: int = 0
 
 
 def _seed_demo_shops(db: Session) -> int:
@@ -102,6 +109,7 @@ class _ShopOutcome:
     customers: int = 0
     entries: int = 0
     phones: int = 0
+    confirmations: int = 0
 
 
 def _seed_shop(
@@ -152,7 +160,8 @@ def _seed_shop(
             audit=shop_was_empty and len(fresh) == len(plan.customers),
         )
         entries = apply_history(db, {key: existing[key].id for key in fresh}, planned)
-    return _ShopOutcome(customers_created, entries, phones)
+    flagged = realise_confirmations(db, plan, existing, shop)
+    return _ShopOutcome(customers_created, entries, phones, flagged)
 
 
 def run_seed(
@@ -182,7 +191,7 @@ def run_seed(
         }
 
     logger.info("seed: plan %s", plan_summary())
-    customers = entries = phones = 0
+    customers = entries = phones = flagged = 0
     plans = {plan.shop_email: plan for plan in SEED_SHOPS}
     for demo in DEMO_SHOPS:
         with shop_scoped_session(shop_ids[demo.email], factory) as db:
@@ -192,12 +201,14 @@ def run_seed(
         customers += outcome.customers
         entries += outcome.entries
         phones += outcome.phones
+        flagged += outcome.confirmations
         logger.info(
-            "seed: %s: %d customer(s), %d entr(ies), %d phone(s) set",
+            "seed: %s: %d customer(s), %d entr(ies), %d phone(s) set, %d confirmation(s)",
             demo.name,
             outcome.customers,
             outcome.entries,
             outcome.phones,
+            outcome.confirmations,
         )
 
     created = shops_created + customers + entries
@@ -209,4 +220,5 @@ def run_seed(
         customers=customers,
         entries=entries,
         phones=phones,
+        confirmations=flagged,
     )

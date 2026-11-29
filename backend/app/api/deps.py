@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings, get_settings
 from app.db import get_sessionmaker
@@ -29,7 +29,14 @@ def get_db() -> Iterator[Session]:
         session.close()
 
 
+def get_session_factory() -> sessionmaker[Session]:
+    """The session factory, for routes with no login that must scope a session themselves
+    (the Twilio webhooks, feature 08). Tests override it with their own database."""
+    return get_sessionmaker()
+
+
 DbSession = Annotated[Session, Depends(get_db)]
+SessionFactory = Annotated[sessionmaker[Session], Depends(get_session_factory)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 

@@ -259,10 +259,12 @@ def _balance_card(report: dict[str, Any]) -> dict[str, Any]:
                     "day_display": _day_display(line["day"]),
                     "reversed": line["reversed"],
                     "items": line["items"],
+                    "confirmation": line.get("confirmation"),  # feature 08
                 }
                 for line in report["last_entries"]
             ],
             "reliability": None,  # feature 10
+            "whatsapp_undeliverable_reason": report.get("whatsapp_undeliverable_reason"),
         }
     ).model_dump(mode="json")
 

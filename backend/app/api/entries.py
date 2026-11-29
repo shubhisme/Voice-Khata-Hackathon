@@ -3,6 +3,12 @@
 Append-only: there is no PATCH, PUT or DELETE route. Undo and correction are POSTs that
 add reversal (and replacement) entries. Every call runs on ``TenantDb``, so another shop's
 customer or entry id answers 404 and writes nothing. Money is integer paise.
+
+Feature 08: every write queues the customer's WhatsApp message through the same hook as the
+turn graph (``app.services.notify.after_ledger_change``: a confirmation for a new entry, a
+correction for a reversal of an entry the customer was told about) **in the same
+transaction**, and sends it with ``whatsapp.dispatch_queued`` **after** the commit. A send
+failure never fails the request. Entries carry ``confirmation`` (null, verified, disputed).
 """
 
 from __future__ import annotations
@@ -28,7 +34,7 @@ from app.api.schemas import (
     OpenUdhaarOut,
 )
 from app.models import Entry, EntryKind, EntrySource, entry_order_key
-from app.services import ledger
+from app.services import confirmations, ledger, notify, whatsapp
 from app.services.ledger import (
     CannotReverseError,
     InvalidEntryError,
@@ -59,9 +65,11 @@ def _raise_http(exc: LedgerError) -> NoReturn:
 
 
 def _write(db: Session, call: Callable[[], LedgerResult]) -> LedgerResult:
-    """Run one service call and commit it, mapping domain errors to HTTP."""
+    """Run one service call, queue the customer's message, commit, then send it. Domain
+    errors map to HTTP; the send runs after the commit and never raises."""
     try:
         result = call()
+        notify.after_ledger_change(db, result)  # queues only; never raises
         db.commit()
     except LedgerError as exc:
         db.rollback()
@@ -69,6 +77,7 @@ def _write(db: Session, call: Callable[[], LedgerResult]) -> LedgerResult:
     except IntegrityError as exc:  # e.g. two concurrent reversals of one entry
         db.rollback()
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=CONCURRENT_CHANGE) from exc
+    whatsapp.dispatch_queued(db)
     return result
 
 
@@ -98,6 +107,8 @@ def _entries_out(db: Session, entries: Sequence[Entry]) -> list[EntryOut]:
         rows = db.execute(select(Entry.id, Entry.kind).where(Entry.id.in_(missing)))
         kinds.update({entry_id: kind for entry_id, kind in rows})
     reversals = ledger.reversed_by(db, [e.id for e in entries])
+    found = confirmations.states_for(db, [e.id for e in entries])
+    states = {entry_id: state.value for entry_id, state in found.items()}
     return [
         EntryOut(
             id=e.id,
@@ -121,6 +132,7 @@ def _entries_out(db: Session, entries: Sequence[Entry]) -> list[EntryOut]:
             turn_id=e.turn_id,
             seq_in_turn=e.seq_in_turn,
             created_at=e.created_at,
+            confirmation=states.get(e.id),
         )
         for e in entries
     ]

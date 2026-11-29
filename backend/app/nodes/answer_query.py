@@ -12,13 +12,14 @@ freeze it.
 
 from __future__ import annotations
 
+import uuid
 from datetime import date
 from typing import Any
 
 from langgraph.runtime import Runtime
 
 from app.graph.state import ListKind, TurnContext, TurnState, entries_of
-from app.services import aliases, reports
+from app.services import aliases, confirmations, reports
 from app.services.dates import today_ist
 from app.services.resolve import RosterCustomer, shares_name_word
 
@@ -97,7 +98,16 @@ def answer_balance(state: TurnState, runtime: Runtime[TurnContext]) -> dict[str,
         return {"outcome": "not_found", "not_found": names}
     db = runtime.context.db
     report = reports.customer_balance(db, target.customer_id, today=_today(runtime))
-    return {"outcome": "balance", "report": balance_json(report, aliases.roster(db))}
+    data = balance_json(report, aliases.roster(db))
+    # Feature 08: ticks and flags from the confirmation events, and a delivery warning.
+    states = confirmations.states_for(db, [line.entry_id for line in report.last_entries])
+    for line in data["last_entries"]:
+        state = states.get(uuid.UUID(line["entry_id"]))
+        line["confirmation"] = state.value if state is not None else None
+    data["whatsapp_undeliverable_reason"] = confirmations.latest_undeliverable_reason(
+        db, target.customer_id
+    )
+    return {"outcome": "balance", "report": data}
 
 
 def answer_list(state: TurnState, runtime: Runtime[TurnContext]) -> dict[str, Any]:
