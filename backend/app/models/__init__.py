@@ -30,6 +30,7 @@ from app.models.entry import (
     EntrySource,
     entry_order_key,
 )
+from app.models.reminder import Reminder, ReminderStatus, ReminderTone
 from app.models.shop import Shop
 
 # Feature 08. Importing it also registers the append-only guard on entry_confirmations.
@@ -68,6 +69,9 @@ __all__ = [
     "MessageKind",
     "OutboundMessage",
     "OutboundStatus",
+    "Reminder",
+    "ReminderStatus",
+    "ReminderTone",
     "Shop",
     "ShopScoped",
     "UTCDateTime",
