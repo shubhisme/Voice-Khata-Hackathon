@@ -1,0 +1,151 @@
+Feature 04: Customer Resolution Flow
+=====================================
+
+Input: Spoken Name (any script/honorific)
+|
+v
++-----------------------------------+
+| 1. Canonical Form Pipeline        |
+|    - Normalize (NFC, lowercase)   |
+|    - Strip honorifics             |
+|    - Transliterate to Roman       |
+|    - ASCII only, collapse spaces  |
++-----------------------------------+
+|
+v
+Canonical Form (e.g., "sharma")
+|
+v
++-----------------------------------+
+| 2. Load Shop Roster               |
+|    - Customers + aliases          |
+|    - Shop-scoped (tenant guard)   |
+|    - Ordered by recency           |
++-----------------------------------+
+|
+v
++-----------------------------------+
+| 3. Matching (priority order)      |
++-----------------------------------+
+|
+v
++-------------------+-------------------+-------------------+
+| Exact Match?      | Single Word?      | Fuzzy Match?      |
+| (confidence 1.0)  | (confidence 1.0)  | (0.6 ≤ conf < 1.0)|
++-------------------+-------------------+-------------------+
+|                   |                   |
+| Canonical ==      | One word matches  | SequenceMatcher   |
+| name or alias     | one customer only | ratio ≥ 0.6       |
++-------------------+-------------------+-------------------+
+|                   |                   |
+v                   v                   v
++-------------------+-------------------+-------------------+
+| Multiple matches? | Multiple matches? | Multiple/low conf?|
++-------------------+-------------------+-------------------+
+|                   |                   |
+v                   v                   v
++-------------------+-------------------+-------------------+
+| Exactly 1 match   | Exactly 1 match   | Exactly 1 match   |
+| with conf ≥ 0.85? | with conf ≥ 0.85? | with conf ≥ 0.85? |
++-------------------+-------------------+-------------------+
+        |                   |                   |
+        |                   |                   |
+        +-------------------+-------------------+
+                            |
+                            v
+                   +--------+--------+
+                   | Yes    | No     |
+                   +--------+--------+
+                      |        |
+                      v        v
+              +-------+        +---------------+
+              | Auto  |        | Clarification |
+              | Match |        | Required      |
+              +-------+        +---------------+
+                 |                     |
+                 v                     v
+        +------------------+   +-------------------+
+        | entry.customer_id|   | entry.resolution  |
+        | entry.resolution |   | = "ambiguous"     |
+        | = "matched"      |   | entry.candidate_ids|
+        +------------------+   +-------------------+
+                                        |
+                                        v
+                                +---------------+
+                                | Clarify Node  |
+                                | (feature 03)  |
+                                | asks:         |
+                                | "Which one?"  |
+                                +---------------+
+                                        |
+                                        v
+                                +---------------+
+                                | User confirms |
+                                | chosen ID     |
+                                +---------------+
+                                        |
+                                        v
+                                +---------------+
+                                | Store alias:  |
+                                | canonical_    |
+                                | spoken added  |
+                                | to customer.  |
+                                | aliases       |
+                                +---------------+
+
+No matches at all → outcome = "not_found"
+Ungrounded name → outcome = "not_found" (no canonical_spoken)
+
+
+Transliteration Equivalence Example:
+====================================
+
+Input                   Canonical Form       Match Result
+-----------------------------------------------------------
+"Sharma ji"         →   "sharma"         →   Two Sharmas (ambiguous)
+"शर्मा जी"          →   "sharma"         →   Two Sharmas (ambiguous)
+"શર્મા જી"          →   "sharma"         →   Two Sharmas (ambiguous)
+"SHARMA UNCLE"      →   "sharma"         →   Two Sharmas (ambiguous)
+
+After clarification and alias storage:
+"Sharma ji" chosen as Rakesh Sharma (Station Road)
+→ "sharma" stored in Rakesh's aliases
+→ Next time "शर्मा जी" is said → exact match to Rakesh via alias
+
+
+Fuzzy Matching Example:
+========================
+
+Input: "Sharme" (typo)
+Canonical: "sharme"
+
+Candidates:
+- "Rakesh Sharma" (canonical: "rakesh sharma")
+  - fuzzy_distance("sharme", "rakesh sharma") = ~0.7 → candidate
+- "Sunita Sharma" (canonical: "sunita sharma")
+  - fuzzy_distance("sharme", "sunita sharma") = ~0.65 → candidate
+
+Both have confidence < 0.85 → ambiguous → clarification
+
+
+Edge Case: Empty Canonical Form
+================================
+
+Input: "ji" (only honorific)
+→ Strip honorifics → ""
+→ Empty canonical form
+→ Not found (no match attempted)
+
+
+Edge Case: Two Customers, Identical Names
+==========================================
+
+Roster:
+- Anil Verma (Market Yard)
+- Anil Verma (Station Road)
+
+Input: "Anil Verma ji"
+→ Canonical: "anil verma"
+→ Exact match: both customers
+→ confidence 1.0 for both
+→ Ambiguous (ask "Market Yard ke ya Station Road ke?")

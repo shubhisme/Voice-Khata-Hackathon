@@ -72,7 +72,15 @@ def load_roster(db: Session) -> list[RosterEntry]:
         return (_aware(active) if active is not None else floor, _aware(c.created_at))
 
     customers.sort(key=recency, reverse=True)
-    return [RosterEntry(id=str(c.id), name=c.name, area=c.area) for c in customers]
+    return [
+        RosterEntry(
+            id=str(c.id),
+            name=c.name,
+            area=c.area,
+            aliases=c.aliases or [],  # feature 04: learned alternative names
+        )
+        for c in customers
+    ]
 
 
 def _aware(value: datetime) -> datetime:

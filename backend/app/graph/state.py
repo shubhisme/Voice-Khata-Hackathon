@@ -119,6 +119,7 @@ class ExtractedEntry(BaseModel):
     # Clarification bookkeeping (not part of the ledger row).
     resolution: Resolution | None = None
     candidate_ids: list[uuid.UUID] = Field(default_factory=list)
+    canonical_spoken: str | None = None  # for alias storage after clarification (04)
     # Parser and LLM disagreed: [parser paise or None, LLM paise or None].
     amount_conflict: list[int | None] | None = None
     # The LLM reported a name that does not occur in the utterance: never matched.
@@ -129,6 +130,7 @@ class RosterEntry(TypedDict):
     id: str
     name: str
     area: str | None
+    aliases: list[str]  # learned alternative names (feature 04)
 
 
 class SavedFact(TypedDict):
