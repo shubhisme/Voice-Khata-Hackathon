@@ -24,13 +24,14 @@ def run_turn(db: Session, shop: Shop, text: str, *, source: Literal["text", "voi
 | `reply_text` | str | In the shop's language and script (`reply_language`). Shown on the card, read aloud on request. |
 | `reply_language` | `hinglish` \| `hindi` \| `marathi` \| `gujarati` | |
 | `status` | `stub` \| `ok` \| `clarify` \| `error` | `stub` only from this step's placeholder body. 03 uses `ok`, `clarify` (the graph is paused, waiting for an answer) and `error`. |
-| `cards` | list of cards | `entry_saved` (one per saved entry) and `entry_reversed` (voice undo/correct) since 03; `[]` otherwise. |
+| `cards` | list of cards | `entry_saved` (one per saved entry) and `entry_reversed` (voice undo/correct) since 03; `customer_created` since 04; `[]` otherwise. |
 
 ### `cards`
 
-`TurnCard` is the base (`type: str`, extras allowed); each card type subclasses it with `type: Literal["..."]`, and `TurnReply.cards` is `list[Annotated[EntrySavedCard | EntryReversedCard, Field(discriminator="type")]]`. 07 adds its cards to that union.
+`TurnCard` is the base (`type: str`, extras allowed); each card type subclasses it with `type: Literal["..."]`, and `TurnReply.cards` is `list[Annotated[EntrySavedCard | EntryReversedCard | CustomerCreatedCard, Field(discriminator="type")]]`. 07 adds its cards to that union.
 
-- **`entry_saved`:** `entry_id`, `customer_id`, `customer_name`, `kind` (`udhaar` | `payment`), `amount_paise`, `balance_paise` (the customer's balance from `settle()` after the whole turn), `items`, `promise_phrase`, and `undo: {method: "POST", path: "/api/entries/{entry_id}/reverse"}`. The web app only follows an `undo.path` of exactly that shape.
+- **`entry_saved`:** `entry_id`, `customer_id`, `customer_name`, `kind` (`udhaar` | `payment`), `amount_paise`, `balance_paise` (the customer's balance from `settle()` after the whole turn), `items`, `promise_phrase`, and `undo: {method: "POST", path: "/api/entries/{entry_id}/reverse"}`. The web app only follows an `undo.path` of exactly that shape. Since 04 also `customer_area` (default `null`): the customer's area, set **only** when another customer of the shop shares a word of the name, so a remembered "Sharma ji" always shows which Sharma it went to.
+- **`customer_created`** (04): `customer_id`, `customer_name`, `customer_area`, `has_whatsapp`. Sent when the turn created a customer ("Naya customer banayein?" answered "haan", or the `add_customer` intent). The number itself is never in a card or reply (the reply shows it masked).
 - **`entry_reversed`:** `reversal_entry_id`, `reversed_entry_id`, `customer_id`, `customer_name`, `kind` and `amount_paise` of the cancelled entry, `replacement_entry_id` / `replacement_amount_paise` (a correction; null for an undo), `balance_paise`.
 
 ### Keeping it backwards-compatible

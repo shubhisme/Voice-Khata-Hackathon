@@ -8,7 +8,8 @@ WhatsApp, and followed up with polite reminders. See [SPEC.md](SPEC.md).
 > STT (02), intent and extraction (03), customer resolution (04) and the ledger core (06), all `partial`.** The stack
 > boots with no keys, lets a shop log in, and understands udhaar, payments, undo and
 > corrections typed into one box (mock rules by default, Groq when configured), saving them
-> to the ledger. Fuzzy customer matching with transliteration (04) is built. Dates (05), balance queries and summaries (07),
+> to the ledger. Customer resolution (04) matches names across scripts and honorifics and
+> remembers aliases. Dates (05), balance queries and summaries (07),
 > WhatsApp (08), reminders (09) and credit limits (10) are **not built yet**.
 > [SPEC.md](SPEC.md) §10 is the honest per-feature status.
 
@@ -150,6 +151,7 @@ Every message (typed, dictated or from the mic) runs through one LangGraph pipel
 ```
 classify_intent ─┬─ add_udhaar / record_payment ─> extract_entries ─> resolve_customer
                  │     ─> resolve_dates ─> credit_check ─> persist ─> notify_customer ─┐
+                 ├─ add_customer ─> extract_customer ─> create_customer ────────────────┤
                  ├─ undo_last / correct_last ─> handle_undo / handle_correct ───────────┤
                  └─ everything else ────────────────────────────────────────────────────┴─> compose_reply
 ```
@@ -178,15 +180,43 @@ classify_intent ─┬─ add_udhaar / record_payment ─> extract_entries ─> 
   checkpointer (unverified; falls back to process memory if it cannot start).
 
 **Stubbed for now, each replaced by its own step:**
-- **Customer matching (04):** only an exact full name, or one name word that exactly one
-  customer has, in Roman script ("Verma ji" → Anil Verma). Names in Devanagari or Gujarati
-  script, nicknames and typos are "not found", and nothing is saved. No customer is created
-  and none is guessed.
 - **Dates (05):** "kal denge" is kept as the promise phrase; no date is computed yet.
 - **Credit check (10)** and **WhatsApp confirmation (08)** do nothing yet.
 - **Balance questions, lists and the daily summary (07), reminders (09), limits (10) and
   adding customers (04)** are recognised and answered with "this arrives in step NN";
   nothing is done.
+
+## How names are matched
+
+Customer matching is plain code (`backend/app/services/resolve.py`); the LLM never picks a
+customer. It only ever looks at your own shop's customers.
+
+- **Honorifics and endings are ignored:** "Sharma ji", "Sharmaji", "शर्मा जी", "Sharma
+  uncle", "शर्मा काकांचे" and "શર્મા જીના" all mean the same name. So do ji, sahab, bhai,
+  bhau, kaka, kaki, tai, didi, seth, ben and the Marathi and Gujarati case endings.
+- **Any script, small typos:** names are compared by sound across Roman, Devanagari and
+  Gujarati (वर्मा = Verma = Varma), and a small typo ("Shrma ji") still finds the customer.
+  A name that is only close ("Ramesh" when the shop has a Rakesh) is **asked about**, never
+  silently matched. A different first letter ("Prakash" vs "Rakesh") is a different person.
+- **"Which one?"** When two customers fit ("Sharma ji" with Rakesh Sharma and Sunita
+  Sharma), it asks and lists each with the area, the last item they took and their balance.
+  Answer with the number ("1"), "pehle wale", the area ("Station Road wale"), a name
+  ("Sunita") or the item ("doodh wale"). Saying a new entry instead ("Verma ji ke 100
+  udhaar") drops the question, and is never read as a pick.
+- **It remembers your answer.** After "Station Road wale", "Sharma ji" goes straight to
+  Rakesh Sharma from then on. To stay safe, every card and reply then shows the name **and
+  the area** ("Rakesh Sharma · Station Road"), and the Undo button is on the card. If the
+  same words are later confirmed for someone else, the newest answer wins.
+- **To forget a remembered name:** open **Customers**. The "Also called" column lists each
+  remembered name with a **Remove** button; after removing it, that name is asked about again.
+  (API: `GET` / `DELETE /api/customers/{id}/aliases/{alias_id}`.)
+- **New customers.** A name nobody in the shop has gets "Naya customer banayein?". "haan"
+  creates the customer (name without honorifics, in the script you used, no WhatsApp number
+  yet) and saves the entry; "nahi" saves nothing. You can also say "Naya customer Ramesh
+  Yadav, Station Road, number 98765 43210" (or "नवीन ग्राहक ...", "નવો ગ્રાહક ..."). A
+  10-digit mobile number gets +91. A bad number is asked again ("bina number" skips it), and
+  a name that is already a customer is confirmed before a second one is made. Logs never
+  contain names, and numbers only masked.
 
 ## Mock mode (default)
 

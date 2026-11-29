@@ -1,8 +1,9 @@
 """``compose_reply``: the reply text and cards, from structured facts only.
 
 Deterministic templates from ``app.messages`` (unreviewed drafts in four languages), filled
-with the customer's name, the entry kind, the amount and the balance from ``settle()``. No
-LLM here; LLM-phrased replies are feature 13.
+with the customer's name (and area, when another customer shares a word of the name), the
+entry kind, the amount and the balance from ``settle()``. No LLM here; LLM-phrased replies
+are feature 13.
 """
 
 from __future__ import annotations
@@ -14,12 +15,13 @@ from langgraph.runtime import Runtime
 from app import messages
 from app.graph.state import (
     NOT_YET_INTENTS,
+    CreatedFact,
     ReversalFact,
     SavedFact,
     TurnContext,
     TurnState,
 )
-from app.graph.turn import EntryReversedCard, EntrySavedCard, UndoAction
+from app.graph.turn import CustomerCreatedCard, EntryReversedCard, EntrySavedCard, UndoAction
 from app.models import Language
 from app.services.numbers import format_inr
 
@@ -40,7 +42,13 @@ SIMPLE: Final = {
     "cancelled": messages.CANCELLED,
     "no_pending": messages.NO_PENDING,
     "save_failed": messages.SAVE_FAILED,
+    "add_customer_no_name": messages.ADD_CUSTOMER_NO_NAME,
 }
+
+
+def display(name: str, area: str | None) -> str:
+    """ "Rakesh Sharma (Station Road)" when the area is set, else just the name."""
+    return f"{name} ({area})" if area else name
 
 
 def balance_sentence(language: Language, balance_paise: int) -> str:
@@ -58,9 +66,8 @@ def _saved_text(language: Language, saved: list[SavedFact]) -> str:
     last_index = {fact["customer_id"]: n for n, fact in enumerate(saved)}
     for n, fact in enumerate(saved):
         code = messages.SAVED_PAYMENT if fact["kind"] == "payment" else messages.SAVED_UDHAAR
-        line = messages.message(
-            code, language, name=fact["customer_name"], amount=format_inr(fact["amount_paise"])
-        )
+        name = display(fact["customer_name"], fact.get("customer_area"))
+        line = messages.message(code, language, name=name, amount=format_inr(fact["amount_paise"]))
         if fact["promise_phrase"]:
             line += " " + messages.message(
                 messages.PROMISE_NOTED, language, phrase=fact["promise_phrase"]
@@ -84,9 +91,42 @@ def _saved_cards(saved: list[SavedFact]) -> list[dict[str, Any]]:
                 "items": fact["items"],
                 "promise_phrase": fact["promise_phrase"],
                 "undo": UndoAction(path=f"/api/entries/{fact['entry_id']}/reverse"),
+                "customer_area": fact.get("customer_area"),
             }
         ).model_dump(mode="json")
         for fact in saved
+    ]
+
+
+def _created_text(language: Language, created: list[CreatedFact]) -> str:
+    lines = []
+    for fact in created:
+        line = messages.message(
+            messages.CUSTOMER_CREATED,
+            language,
+            name=display(fact["customer_name"], fact["customer_area"]),
+        )
+        if fact["number_masked"]:
+            note = messages.message(
+                messages.CUSTOMER_NUMBER_SAVED, language, number=fact["number_masked"]
+            )
+        else:
+            note = messages.message(messages.CUSTOMER_NUMBER_LATER, language)
+        lines.append(f"{line} {note}")
+    return "\n".join(lines)
+
+
+def _created_cards(created: list[CreatedFact]) -> list[dict[str, Any]]:
+    return [
+        CustomerCreatedCard.model_validate(
+            {
+                "customer_id": fact["customer_id"],
+                "customer_name": fact["customer_name"],
+                "customer_area": fact["customer_area"],
+                "has_whatsapp": fact["has_whatsapp"],
+            }
+        ).model_dump(mode="json")
+        for fact in created
     ]
 
 
@@ -140,9 +180,18 @@ def compose(state: TurnState) -> tuple[str, list[dict[str, Any]]]:
         else:
             outcome = "unknown"
 
+    created = state.get("created", [])
     if outcome == "saved":
         saved = state.get("saved", [])
-        return _saved_text(language, saved), _saved_cards(saved)
+        text = _saved_text(language, saved)
+        if created:
+            text = _created_text(language, created) + "\n" + text
+        return text, _created_cards(created) + _saved_cards(saved)
+    if outcome == "customer_created":
+        return _created_text(language, created), _created_cards(created)
+    if outcome == "number_taken":
+        name = state.get("taken_by") or ""
+        return messages.message(messages.NUMBER_TAKEN, language, name=name), []
     reversal = state.get("reversal")
     if outcome in ("undone", "corrected") and reversal is not None:
         return _reversal_text(language, reversal), [_reversal_card(reversal)]

@@ -59,7 +59,6 @@ NOT_YET_INTENTS: dict[str, str] = {
     "daily_summary": "07",
     "send_reminder": "09",
     "set_limit": "10",
-    "add_customer": "04",
 }
 Direction = Literal["udhaar", "payment"]
 LanguageCode = Literal["hinglish", "hindi", "marathi", "gujarati"]
@@ -80,8 +79,15 @@ Outcome = Literal[
     "cancelled",
     "no_pending",
     "save_failed",
+    "customer_created",
+    "add_customer_no_name",
+    "number_taken",
 ]
-Resolution = Literal["matched", "ambiguous", "not_found"]
+# matched: one customer. ambiguous: "which one?" (or "did you mean ...?" for one candidate).
+# unknown: nobody, so the graph asks "Naya customer banayein?"; new: the shopkeeper said
+# yes, persist creates the customer. not_found: no usable name (an LLM name that is not in
+# the utterance, or only honorifics): nothing is saved and nothing is created.
+Resolution = Literal["matched", "ambiguous", "unknown", "new", "not_found"]
 
 
 class Item(BaseModel):
@@ -119,26 +125,32 @@ class ExtractedEntry(BaseModel):
     # Clarification bookkeeping (not part of the ledger row).
     resolution: Resolution | None = None
     candidate_ids: list[uuid.UUID] = Field(default_factory=list)
-    canonical_spoken: str | None = None  # for alias storage after clarification (04)
     # Parser and LLM disagreed: [parser paise or None, LLM paise or None].
     amount_conflict: list[int | None] | None = None
     # The LLM reported a name that does not occur in the utterance: never matched.
     name_grounded: bool = True
+    # Feature 04: the spoken name's key (app.services.resolve.name_key), the name a new
+    # customer would get, and whether persist stores the spoken form as an alias (set when
+    # the shopkeeper confirmed which customer was meant).
+    normalized_key: str | None = None
+    new_customer_name: str | None = None
+    remember_alias: bool = False
 
 
 class RosterEntry(TypedDict):
     id: str
     name: str
     area: str | None
-    aliases: list[str]  # learned alternative names (feature 04)
 
 
 class SavedFact(TypedDict):
-    """One saved entry, for the reply. ``balance_paise`` comes from ``settle()``."""
+    """One saved entry, for the reply. ``balance_paise`` comes from ``settle()``.
+    ``customer_area`` is set only when another customer shares a word of this name."""
 
     entry_id: str
     customer_id: str
     customer_name: str
+    customer_area: str | None
     kind: str
     amount_paise: int
     balance_paise: int
@@ -156,6 +168,28 @@ class ReversalFact(TypedDict):
     replacement_entry_id: str | None
     replacement_amount_paise: int | None
     balance_paise: int
+
+
+class CreatedFact(TypedDict):
+    """A customer created in this turn (feature 04). The number itself is never kept here."""
+
+    customer_id: str
+    customer_name: str
+    customer_area: str | None
+    has_whatsapp: bool
+    number_masked: str | None  # app.log.mask_phone: all but the last 4 digits hidden
+
+
+class CustomerDraft(TypedDict):
+    """An ``add_customer`` request, read from the utterance and checked in code."""
+
+    name: str  # display name: honorifics stripped, own script, Roman capitalised
+    spoken: str  # the name as written in the utterance
+    area: str | None
+    whatsapp_number: str | None  # E.164, valid, or None
+    number_invalid: bool  # a number was given but is not valid: the graph asks again
+    duplicate_of: str | None  # the existing customer(s) the name already names, "Name (Area)"
+    confirmed: bool  # the shopkeeper said "haan" to creating it anyway
 
 
 class TurnState(TypedDict, total=False):
@@ -178,6 +212,9 @@ class TurnState(TypedDict, total=False):
     not_found: list[str]
     saved: list[SavedFact]
     reversal: ReversalFact | None
+    created: list[CreatedFact]  # customers created by this turn (feature 04)
+    new_customer: CustomerDraft | None  # the add_customer intent (feature 04)
+    taken_by: str | None  # number_taken: the customer who already has that number
     same_amount_paise: int | None  # correct_same: the amount the last entry already has
     clarified: bool
     reply_text: str

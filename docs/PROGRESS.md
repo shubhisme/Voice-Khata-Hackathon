@@ -1,6 +1,6 @@
 # Voice Khata — team progress and blockers
 
-**As of 2026-11-28.** Six of the 13 steps are merged, and all six are `partial`: 12 (Docker and mock mode), 01 (auth and multi-tenancy, PR #1), 06 (ledger core, PR #4, built ahead of its turn), 11 (seed data, PR #5), 02 (input and STT, PR #6) and 03 (intent and extraction, this PR). **Next is step 6, feature 04 (customer resolution).**
+**As of 2026-11-29.** Seven of the 13 steps are merged once this PR is, and all seven are `partial`: 12 (Docker and mock mode), 01 (auth and multi-tenancy, PR #1), 06 (ledger core, PR #4, built ahead of its turn), 11 (seed data, PR #5), 02 (input and STT, PR #6), 03 (intent and extraction, PR #7) and 04 (customer resolution, this PR). **Next is step 7, feature 05 (date resolution).**
 
 We build **one step at a time, in the `SPEC.md` §9 order**, with no parallel tracks. `SPEC.md` §10 is the authoritative status table, and the deck quotes only that one. This file is the plan: where we are, what blocks what, and what is stuck right now. If the two ever disagree, `SPEC.md` wins and this file gets fixed.
 
@@ -12,10 +12,10 @@ We build **one step at a time, in the `SPEC.md` §9 order**, with no parallel tr
 | 2 | 01 Auth and multi-tenancy | partial | #1 | | entries isolation (06), reminders isolation (09), webhook tenant matching (08) |
 | 3 | 11 Seed data | partial | #5 | | verified/disputed (08), reminder rows (09), score check (10) |
 | 4 | 02 Input and STT | partial | #6 | | the graph entry point (03) |
-| 5 | 03 Intent and extraction | partial | `feat/03-intent-extraction` (number pending) | | real customer resolution (04), dates (05), credit check (10), notify (08), queries (07) |
-| 6 | 04 Customer resolution | partial | | | alias storage on clarification (03), new customer flow (04/08), clarification messages (03/07) |
+| 5 | 03 Intent and extraction | partial | #7 | | dates (05), credit check (10), notify (08), queries (07) |
+| 6 | 04 Customer resolution | partial (all acceptance criteria pass in mock mode; compose not run) | #9 (supersedes #8) | | none |
 | 7 | 05 Date resolution | not started | | | none |
-| 8 | 06 Ledger, payments, undo | partial | #4 (core; built ahead of its §9 turn, before 02–05) | | correction WhatsApp message (08); comprehensive acceptance tests added |
+| 8 | 06 Ledger, payments, undo | partial | #4 (core; built ahead of its §9 turn, before 02–05) | | correction WhatsApp message (08) |
 | 9 | 07 Queries and summary | not started | | | reliability badge (10) |
 | 10 | 08 WhatsApp confirmation | not started | | | none |
 | 11 | 09 Reminders and UPI link | not started | | | none |
@@ -24,7 +24,7 @@ We build **one step at a time, in the `SPEC.md` §9 order**, with no parallel tr
 
 ## 2. Where the order runs backwards
 
-In five places, a step needs something from a step that comes after it. Those steps can't fully pass their acceptance criteria when they merge, so they land as `partial`. **The later step closes the gap in its own PR**, and its prompt says so.
+In four places, a step needs something from a step that comes after it. Those steps can't fully pass their acceptance criteria when they merge, so they land as `partial`. **The later step closes the gap in its own PR**, and its prompt says so.
 
 ```mermaid
 flowchart LR
@@ -32,7 +32,6 @@ flowchart LR
 
     S08 -. "adds verified / disputed" .-> S11
     S09 -. "adds overdue reminder" .-> S11
-    S04 -. "resolve node" .-> S03
     S05 -. "dates node" .-> S03
     S10 -. "reliability badge" .-> S07
 ```
@@ -42,7 +41,7 @@ Solid arrows are the build order. Dashed arrows go back from the step that fills
 | Earlier step | What it can't finish yet | Built now as | Closed by |
 |---|---|---|---|
 | 11 Seed | verified/disputed entries, the overdue reminder candidate | shops, customers, the scenario plan and the ledger history (written through the 06 services); customer limits make the over-limit case real | 08 adds states; 09 adds the reminder candidate; 10 checks the reliability profiles |
-| 03 Extraction | real name resolution, dates, credit check, notify | the whole graph; persist is real (through the 06 ledger), `resolve_customer` and `resolve_dates` are stubs (as are `credit_check` and `notify_customer`) | 04, 05, 10 and 08 replace their own node |
+| 03 Extraction | dates, credit check, notify | the whole graph; persist is real (through the 06 ledger) and customer resolution is real since 04; `resolve_dates` is a stub (as are `credit_check` and `notify_customer`) | 05, 10 and 08 replace their own node (04 replaced `resolve_customer`) |
 | 06 Ledger | the correction message to the customer after an undo | services return what was reversed | 08 sends the message |
 | 07 Queries | the reliability badge on balance answers | queries without the badge | 10 adds the badge |
 

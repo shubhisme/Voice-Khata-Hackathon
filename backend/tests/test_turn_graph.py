@@ -294,7 +294,7 @@ NOT_YET = [
     (intent, text)
     for intent, _, text in UTTERANCES
     if intent in ("query_balance", "query_list", "daily_summary", "send_reminder")
-] + [("set_limit", "Sharma ji ki limit 2000 karo"), ("add_customer", "naya customer Ramesh jodo")]
+] + [("set_limit", "Sharma ji ki limit 2000 karo")]  # add_customer is real since 04
 
 
 @pytest.mark.parametrize(("intent", "text"), NOT_YET)
@@ -327,14 +327,12 @@ def test_devanagari_and_gujarati_text_is_stored_unchanged(patil: Turns) -> None:
     assert rows[0].promise_date is None  # dates are step 05
 
 
-def test_a_name_in_devanagari_is_not_found_by_the_stub_and_nothing_is_saved(
-    patil: Turns,
-) -> None:
+def test_a_name_in_devanagari_resolves_to_the_roman_roster_name(patil: Turns, world: World) -> None:
     reply = patil.say("शर्मा जी के 450 उधार")
     assert reply.status == "ok"
-    assert '"शर्मा जी"' in reply.reply_text
-    assert "04" in reply.reply_text
-    assert patil.entries() == []
+    [row] = patil.entries()
+    assert row.customer_id == world.customer("patil", "Amit Sharma")
+    assert row.raw_text == "शर्मा जी के 450 उधार"
 
 
 def test_voice_turns_are_saved_with_source_voice(patil: Turns) -> None:
@@ -401,7 +399,7 @@ def test_an_unexpected_crash_is_a_reply_not_a_500(
 # -------------------------------------------------------------------- isolation
 
 
-def test_the_stub_resolver_only_sees_the_turns_shop(sharma: Turns, world: World) -> None:
+def test_the_resolver_only_sees_the_turns_shop(sharma: Turns, world: World) -> None:
     with sharma.session() as db:
         roster = load_roster(db)
     ids = {uuid.UUID(c["id"]) for c in roster}
@@ -442,7 +440,6 @@ def test_the_graph_has_every_spec_node() -> None:
 @pytest.mark.parametrize(
     ("module", "step"),
     [
-        ("app.nodes.resolve_customer", "04"),
         ("app.nodes.resolve_dates", "05"),
         ("app.nodes.credit_check", "10"),
         ("app.nodes.notify_customer", "08"),

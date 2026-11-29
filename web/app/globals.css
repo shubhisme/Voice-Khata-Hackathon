@@ -465,3 +465,24 @@ button.primary {
   min-height: 2.5rem;
   padding: 0.25rem 1rem;
 }
+
+/* Feature 04: remembered spoken names on the customers page. */
+.alias-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.alias-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.alias-remove {
+  font-size: 0.8rem;
+  padding: 0.1rem 0.5rem;
+}

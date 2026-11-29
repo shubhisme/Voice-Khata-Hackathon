@@ -138,15 +138,22 @@ def test_alembic_upgrade_and_downgrade_whole_chain(tmp_path: Path) -> None:
 
     command.upgrade(cfg, "head")
     command.upgrade(cfg, "head")  # re-running is a no-op
-    assert _version(url) == "0004"
-    assert _tables(url) == {"alembic_version", "shops", "sessions", "customers", "entries"}
+    assert _version(url) == "0006"
+    assert _tables(url) == {
+        "alembic_version",
+        "shops",
+        "sessions",
+        "customers",
+        "entries",
+        "customer_aliases",
+    }
 
     command.downgrade(cfg, "0001")
     assert _version(url) == "0001"
     assert _tables(url) == {"alembic_version"}
 
     command.upgrade(cfg, "head")  # and back up again cleanly
-    assert _version(url) == "0004"
+    assert _version(url) == "0006"
 
 
 def test_alembic_0002_to_0003_adds_and_removes_entries_and_triggers(tmp_path: Path) -> None:
@@ -174,7 +181,7 @@ def test_alembic_has_exactly_one_head() -> None:
     from alembic.script import ScriptDirectory
 
     heads = ScriptDirectory.from_config(_alembic_config("sqlite://")).get_heads()
-    assert heads == ["0004"]
+    assert heads == ["0006"]
 
 
 def test_postgres_offline_sql_creates_and_drops_the_triggers(
@@ -217,6 +224,139 @@ def test_postgres_offline_sql_for_0004_is_plain_add_column_and_index(
     assert "DROP INDEX uq_customers_shop_id_seed_key;" in down
     assert "ALTER TABLE customers DROP COLUMN seed_key;" in down
     assert "ALTER TABLE customers DROP COLUMN area;" in down
+
+
+def _customer_columns(url: str) -> set[str]:
+    engine = create_engine(url)
+    try:
+        return {c["name"] for c in inspect(engine).get_columns("customers")}
+    finally:
+        engine.dispose()
+
+
+def test_alembic_0005_to_0006_swaps_the_json_column_for_the_aliases_table(tmp_path: Path) -> None:
+    """0005 (PR #8) added a JSON ``customers.aliases`` column; 0006 replaces it with a table."""
+    url = f"sqlite:///{tmp_path / 'aliases.db'}"
+    cfg = _alembic_config(url)
+    command.upgrade(cfg, "0005")
+    assert "aliases" in _customer_columns(url)
+    assert "customer_aliases" not in _tables(url)
+
+    command.upgrade(cfg, "0006")
+    assert "aliases" not in _customer_columns(url)
+    engine = create_engine(url)
+    inspector = inspect(engine)
+    assert {c["name"] for c in inspector.get_columns("customer_aliases")} == {
+        "id",
+        "shop_id",
+        "customer_id",
+        "alias_key",
+        "alias_display",
+        "source",
+        "created_at",
+    }
+    uniques = [set(u["column_names"]) for u in inspector.get_unique_constraints("customer_aliases")]
+    assert {"shop_id", "alias_key"} in uniques
+    engine.dispose()
+
+    command.downgrade(cfg, "0005")
+    assert _version(url) == "0005"
+    assert "customer_aliases" not in _tables(url)
+    assert "aliases" in _customer_columns(url)
+    assert {"shops", "customers", "entries"} <= _tables(url)  # untouched
+    command.upgrade(cfg, "0006")
+    assert "customer_aliases" in _tables(url)
+
+
+def test_alembic_0006_refuses_to_drop_a_filled_json_aliases_column(tmp_path: Path) -> None:
+    url = f"sqlite:///{tmp_path / 'filled.db'}"
+    cfg = _alembic_config(url)
+    command.upgrade(cfg, "0005")
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO shops (id, email, password_hash, name, owner_name, preferred_language,"
+                " default_credit_limit_paise, timezone, created_at) VALUES (:id, 'a@x.in', 'h',"
+                " 'n', 'o', 'hinglish', 0, 'Asia/Kolkata', '2026-01-01')"
+            ),
+            {"id": "a" * 32},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO customers (id, shop_id, name, aliases, created_at)"
+                " VALUES (:id, :shop, 'Rakesh Sharma', '[\"Sharma ji\"]', '2026-01-01')"
+            ),
+            {"id": "c" * 32, "shop": "a" * 32},
+        )
+    engine.dispose()
+    with pytest.raises(RuntimeError, match=r"customers\.aliases holds data"):
+        command.upgrade(cfg, "0006")
+    assert _version(url) == "0005"
+
+
+def test_migrated_aliases_table_enforces_one_customer_per_key_per_shop(tmp_path: Path) -> None:
+    url = f"sqlite:///{tmp_path / 'alias_ck.db'}"
+    command.upgrade(_alembic_config(url), "head")
+    engine = create_engine(url)
+    shop = (
+        "INSERT INTO shops (id, email, password_hash, name, owner_name, preferred_language,"
+        " default_credit_limit_paise, timezone, created_at) VALUES"
+        " (:id, :email, 'h', 'n', 'o', 'hinglish', 0, 'Asia/Kolkata', '2026-01-01')"
+    )
+    customer = (
+        "INSERT INTO customers (id, shop_id, name, created_at)"
+        " VALUES (:id, :shop, 'Rakesh Sharma', '2026-01-01')"
+    )
+    alias = (
+        "INSERT INTO customer_aliases (id, shop_id, customer_id, alias_key, alias_display,"
+        " source, created_at) VALUES (:id, :shop, :customer, :key, 'Sharma ji', :source,"
+        " '2026-01-01')"
+    )
+    a, b = "a" * 32, "b" * 32
+    with engine.begin() as conn:
+        conn.execute(text(shop), {"id": a, "email": "a@x.in"})
+        conn.execute(text(shop), {"id": b, "email": "b@x.in"})
+        conn.execute(text(customer), {"id": "c" * 32, "shop": a})
+        conn.execute(text(customer), {"id": "d" * 32, "shop": b})
+        conn.execute(
+            text(alias),
+            {"id": "1" * 32, "shop": a, "customer": "c" * 32, "key": "sarma", "source": "manual"},
+        )
+        # The same key in another shop is fine.
+        conn.execute(
+            text(alias),
+            {"id": "2" * 32, "shop": b, "customer": "d" * 32, "key": "sarma", "source": "manual"},
+        )
+    bad = [
+        {"key": "sarma", "source": "manual"},  # the same key twice in one shop
+        {"key": "other", "source": "guess"},  # not a known source
+    ]
+    for n, params in enumerate(bad):
+        row = {"id": str(n + 3) * 32, "shop": a, "customer": "c" * 32, **params}
+        with pytest.raises(IntegrityError), engine.begin() as conn:
+            conn.execute(text(alias), row)
+    engine.dispose()
+
+
+def test_postgres_offline_sql_for_0006_creates_the_aliases_table(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    cfg = _alembic_config("postgresql+psycopg://u:p@localhost/x")
+    command.upgrade(cfg, "0005:0006", sql=True)
+    up = capsys.readouterr().out
+    assert "DROP INDEX IF EXISTS ix_customers_aliases" in up
+    assert "ALTER TABLE customers DROP COLUMN aliases;" in up
+    assert "CREATE TABLE customer_aliases" in up
+    assert "CONSTRAINT uq_customer_aliases_shop_id_alias_key UNIQUE (shop_id, alias_key)" in up
+    assert "CREATE INDEX ix_customer_aliases_customer_id ON customer_aliases (customer_id);" in up
+    command.downgrade(cfg, "0006:0005", sql=True)
+    down = capsys.readouterr().out
+    assert "DROP TABLE customer_aliases;" in down
+    assert "ALTER TABLE customers ADD COLUMN aliases JSONB;" in down
+    assert (
+        "CREATE INDEX IF NOT EXISTS ix_customers_aliases ON customers USING GIN (aliases)" in down
+    )
 
 
 def test_migrations_match_the_models(tmp_path: Path) -> None:

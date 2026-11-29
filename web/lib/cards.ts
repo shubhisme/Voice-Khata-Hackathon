@@ -26,6 +26,8 @@ export interface EntrySavedCard {
   items: LineItem[];
   promise_phrase: string | null;
   undo: UndoAction;
+  // Feature 04: set only when another customer of the shop shares a word of this name.
+  customer_area?: string | null;
 }
 
 export interface EntryReversedCard {
@@ -41,7 +43,16 @@ export interface EntryReversedCard {
   balance_paise: number;
 }
 
-export type KnownCard = EntrySavedCard | EntryReversedCard;
+/** A customer created by the turn (feature 04). The number itself is never sent. */
+export interface CustomerCreatedCard {
+  type: "customer_created";
+  customer_id: string;
+  customer_name: string;
+  customer_area: string | null;
+  has_whatsapp: boolean;
+}
+
+export type KnownCard = EntrySavedCard | EntryReversedCard | CustomerCreatedCard;
 
 const UNDO_PATH = /^\/api\/entries\/[0-9a-f-]{36}\/reverse$/;
 
@@ -64,6 +75,7 @@ function isEntrySaved(card: TurnCard): card is TurnCard & EntrySavedCard {
     isInt(card.amount_paise) &&
     isInt(card.balance_paise) &&
     Array.isArray(card.items) &&
+    isOptionalText(card.customer_area) &&
     undo?.method === "POST" &&
     isUndoPath(undo.path)
   );
@@ -81,13 +93,32 @@ function isEntryReversed(card: TurnCard): card is TurnCard & EntryReversedCard {
   );
 }
 
+function isOptionalText(value: unknown): boolean {
+  return value === undefined || value === null || typeof value === "string";
+}
+
+function isCustomerCreated(card: TurnCard): card is TurnCard & CustomerCreatedCard {
+  return (
+    card.type === "customer_created" &&
+    typeof card.customer_id === "string" &&
+    typeof card.customer_name === "string" &&
+    isOptionalText(card.customer_area) &&
+    typeof card.has_whatsapp === "boolean"
+  );
+}
+
 /** The cards this UI can show, in order. Unknown or malformed cards are ignored. */
 export function knownCards(cards: readonly TurnCard[]): KnownCard[] {
   const out: KnownCard[] = [];
   for (const card of cards) {
-    if (isEntrySaved(card) || isEntryReversed(card)) out.push(card);
+    if (isEntrySaved(card) || isEntryReversed(card) || isCustomerCreated(card)) out.push(card);
   }
   return out;
+}
+
+/** "Rakesh Sharma · Station Road" when the backend sent an area, else just the name. */
+export function customerLabel(name: string, area: string | null | undefined): string {
+  return area ? `${name} · ${area}` : name;
 }
 
 /** "2 kilo chawal", "tel", "1.5 l doodh". */

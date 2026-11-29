@@ -11,7 +11,11 @@ Accepted answers, by question:
 * amount_mismatch: one amount, or "haan" for the amount the parser read;
 * direction: "udhaar" or "jama" / "wapas" / "payment" (and their scripts);
 * customer: the option number ("1", "pehle wale", "doosre"), the area ("Station Road
-  wale"), or a name word that only one option has ("Rakesh");
+  wale"), or a word that only one option has: a name word ("Rakesh"), an area word
+  ("Station wale") or its last item ("doodh wale"). With one option ("did you mean ...?"),
+  "haan" picks it and "nahi" means nobody listed (the graph then offers a new customer);
+* new_customer / duplicate_customer: "haan" creates, "nahi" drops the turn;
+* customer_number: a phone number, or "bina number" / "baad mein" to create without one;
 * any question: "nahi" / "cancel" / "rehne do" alone cancels the pending turn.
 """
 
@@ -21,7 +25,8 @@ from typing import Final
 
 from app.mock import rules
 from app.nodes.clarify import Answer, Option, Pending
-from app.services.numbers import find_amount_runs, match_key, tokenize
+from app.services.numbers import ascii_digits, find_amount_runs, match_key, tokenize
+from app.services.resolve import word_keys
 
 MAX_ANSWER_WORDS: Final = 5
 
@@ -97,6 +102,12 @@ ORDINALS: Final[dict[str, int]] = {
     },
 }
 PAYMENT_ANSWER: Final = rules.STRONG_PAYMENT | rules._keys("mile", "mila", "मिले", "मिळाले", "મળ્યા")
+NO: Final = rules.NEGATION | rules._keys("no", "नको", "nako")
+# "bina number", "baad mein", "नंबरशिवाय", "નંબર વગર": create the customer without a number.
+SKIP_CORE: Final = rules._keys(
+    "bina", "baad", "later", "skip", "बिना", "बाद", "नंतर", "शिवाय", "नंबरशिवाय", "વગર", "પછી",
+)  # fmt: skip
+NUMBER_FILLER: Final = rules.NUMBER_WORDS | rules._keys("mein", "me", "में", "hai", "है", "आहे", "છે")
 
 
 def _words(text: str) -> list[str]:
@@ -113,6 +124,18 @@ def is_cancel(text: str) -> bool:
     )
 
 
+def _option_words(option: Option) -> set[str]:
+    """Words that can pick this option: name, area and last item, as match keys and as
+    phonetic keys (so "राकेश" picks "Rakesh Sharma"). Digits are left out ("3" alone is an
+    option number, not "Gali No. 3")."""
+    texts = [option["name"], option["area"] or "", option.get("last_item") or ""]
+    out: set[str] = set()
+    for text in texts:
+        out |= {t.key for t in tokenize(text) if t.kind == "word"}
+        out |= set(word_keys(text))
+    return out
+
+
 def _choose(options: list[Option], text: str) -> str | None:
     tokens = tokenize(text)
     words = [t.key for t in tokens if t.kind == "word"]
@@ -124,17 +147,18 @@ def _choose(options: list[Option], text: str) -> str | None:
             picks.add(int(value) - 1)
     picks |= {ORDINALS[w] for w in words if w in ORDINALS}
     content = {w for w in words if w not in FILLER and w not in ORDINALS}
-    content |= {t.key for t in numbers}  # "Gali No. 3"
     if content:
+        with_numbers = content | {t.key for t in numbers}  # "Gali No. 3"
         for n, option in enumerate(options):
             area = {match_key(p) for p in (option["area"] or "").split()}
-            if area and area <= content:
+            if area and area <= with_numbers:
                 picks.add(n)
         if not picks:
-            name_sets = [{match_key(p) for p in o["name"].split()} for o in options]
-            for n, names in enumerate(name_sets):
-                unique = names - set().union(*(s for m, s in enumerate(name_sets) if m != n))
-                if content & unique:
+            spoken = content | set(word_keys(" ".join(content)))
+            word_sets = [_option_words(o) for o in options]
+            for n, own in enumerate(word_sets):
+                unique = own - set().union(*(s for m, s in enumerate(word_sets) if m != n))
+                if spoken & unique:
                     picks.add(n)
     valid = {p for p in picks if 0 <= p < len(options)}
     if len(valid) != 1:
@@ -142,11 +166,70 @@ def _choose(options: list[Option], text: str) -> str | None:
     return options[valid.pop()]["customer_id"]
 
 
+ENTRY_CUES: Final = rules.UDHAAR_WORDS | rules.STRONG_PAYMENT | rules.GIVE_VERBS | rules.TAKE_VERBS
+
+
+def _is_new_entry(options: list[Option], text: str) -> bool:
+    """A "which one?" answer never carries an amount or an udhaar/payment word. Only a lone
+    option number ("2") or a number that is part of an option's area ("Gali No. 3") may
+    appear, so a new entry naming one of the options is not mistaken for picking it."""
+    tokens = tokenize(text)
+    if any(t.kind == "word" and t.key in ENTRY_CUES for t in tokens):
+        return True
+    if all(t.kind != "word" for t in tokens):
+        return False  # "1", "2": the option number
+    area_numbers = {t.key for o in options for t in tokenize(o["area"] or "") if t.kind == "num"}
+    return any(t.kind == "num" and t.key not in area_numbers for t in tokens) or any(
+        t.kind == "rupee" for t in tokens
+    )
+
+
+def _all_in(words: list[str], vocabulary: frozenset[str]) -> bool:
+    return bool(words) and all(w in vocabulary for w in words)
+
+
+def spoken_number(text: str) -> str | None:
+    """The phone-number digits in an answer ("98765 43210", "+91 98765-43210"), or None."""
+    found = rules.NUMBER_RUN.search(text)
+    if found:
+        return ascii_digits(found.group(0))
+    # A short or broken number is still the answer: the node validates it and asks again.
+    digits = "".join(t.key for t in tokenize(text) if t.kind == "num")
+    return digits or None
+
+
+def _number_answer(text: str, words: list[str]) -> Answer | None:
+    if is_cancel(text) or _all_in(words, NO):
+        return Answer(type="cancel")
+    digits = spoken_number(text)
+    if digits is not None and all(w in NUMBER_FILLER for w in words):
+        return Answer(type="number", number=digits)
+    skips = any(w in SKIP_CORE for w in words)
+    if digits is None and skips and all(w in SKIP_CORE | NUMBER_FILLER for w in words):
+        return Answer(type="skip")
+    return None
+
+
 def parse_answer(pending: Pending, text: str) -> Answer | None:
     words = _words(text)
     kind = pending["kind"]
     if len(words) > MAX_ANSWER_WORDS:
         return None
+    if kind in ("new_customer", "duplicate_customer"):
+        if _all_in(words, rules.YES) and not find_amount_runs(tokenize(text)):
+            return Answer(type="yes")
+        if is_cancel(text) or _all_in(words, NO):
+            return Answer(type="cancel")
+        return None
+    if kind == "customer_number":
+        return _number_answer(text, words)
+    if kind == "customer" and _is_new_entry(pending["options"], text):
+        return None  # "Verma ji ke 100 udhaar" is a new message, never a pick
+    if kind == "customer" and len(pending["options"]) == 1:
+        if _all_in(words, rules.YES) and not find_amount_runs(tokenize(text)):
+            return Answer(type="choice", customer_id=pending["options"][0]["customer_id"])
+        if _all_in(words, NO):
+            return Answer(type="no")
     if kind != "customer" and rules.find_anchors(text, tokenize(text), []):
         return None  # names a customer: a new entry, not an answer
     if kind in ("amount", "correct_amount", "amount_mismatch"):

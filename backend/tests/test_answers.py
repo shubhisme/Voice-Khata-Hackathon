@@ -85,3 +85,94 @@ def test_customer_choices(text: str, chosen: str) -> None:
 @pytest.mark.parametrize("text", ["Sharma", "3", "teesre", "Verma ji ke 100 udhaar aaj likh do"])
 def test_customer_non_answers(text: str) -> None:
     assert parse_answer(pending("customer"), text) is None
+
+
+# ------------------------------------------------------------------- feature 04
+
+
+def with_options(kind: PendingKind, options: list[Option]) -> Pending:
+    return {**pending(kind), "options": options}
+
+
+DESCRIBED = [
+    Option(customer_id="r", name="Rakesh Sharma", area="Station Road", last_item="doodh"),
+    Option(customer_id="s", name="Sunita Sharma", area="Gali No. 3", last_item=None),
+]
+
+
+@pytest.mark.parametrize(
+    ("text", "chosen"),
+    [
+        ("doodh wale", "r"),  # the last item
+        ("Station wale", "r"),  # one word of the area that only one option has
+        ("Road wale", "r"),
+        ("राकेश", "r"),  # a name word in another script
+        ("Gali wali", "s"),
+    ],
+)
+def test_customer_choice_by_a_descriptor_word(text: str, chosen: str) -> None:
+    assert parse_answer(with_options("customer", DESCRIBED), text) == {
+        "type": "choice",
+        "customer_id": chosen,
+    }
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Rakesh ji ke 100 udhaar",  # a new entry naming an option is not an answer
+        "Rakesh 100",
+        "Station Road wale ₹50",
+        "Sunita ne wapas diye",
+    ],
+)
+def test_a_new_entry_is_never_an_answer(text: str) -> None:
+    assert parse_answer(with_options("customer", DESCRIBED), text) is None
+
+
+def test_one_option_is_confirmed_with_haan_or_declined_with_nahi() -> None:
+    one = with_options("customer", DESCRIBED[:1])
+    assert parse_answer(one, "haan") == {"type": "choice", "customer_id": "r"}
+    assert parse_answer(one, "haan ji") == {"type": "choice", "customer_id": "r"}
+    assert parse_answer(one, "हो") == {"type": "choice", "customer_id": "r"}
+    assert parse_answer(one, "1") == {"type": "choice", "customer_id": "r"}
+    assert parse_answer(one, "nahi") == {"type": "no"}
+    assert parse_answer(one, "ના") == {"type": "no"}
+    assert parse_answer(one, "cancel") == {"type": "cancel"}  # drops the whole turn
+
+
+@pytest.mark.parametrize("kind", ["new_customer", "duplicate_customer"])
+def test_yes_no_questions(kind: PendingKind) -> None:
+    for yes in ("haan", "haan ji", "हां", "हो", "હા", "yes"):
+        assert parse_answer(pending(kind), yes) == {"type": "yes"}, yes
+    for no in ("nahi", "nahi nahi", "नहीं", "नाही", "ના", "cancel", "rehne do"):
+        assert parse_answer(pending(kind), no) == {"type": "cancel"}, no
+    assert parse_answer(pending(kind), "Verma ji ke 100 udhaar") is None
+    assert parse_answer(pending(kind), "haan 450") is None
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        ("98765 43210", {"type": "number", "number": "9876543210"}),
+        ("+91 98765-43210", {"type": "number", "number": "+919876543210"}),
+        ("number 9876543210 hai", {"type": "number", "number": "9876543210"}),
+        ("९८७६५४३२१०", {"type": "number", "number": "9876543210"}),
+        ("555", {"type": "number", "number": "555"}),  # validated (and refused) by the node
+        ("bina number", {"type": "skip"}),
+        ("baad mein", {"type": "skip"}),
+        ("नंबरशिवाय", {"type": "skip"}),
+        ("નંબર વગર", {"type": "skip"}),
+        ("nahi", {"type": "cancel"}),
+        ("Verma ji ke 100 udhaar", None),
+    ],
+)
+def test_customer_number_answers(text: str, answer: dict[str, str] | None) -> None:
+    got = parse_answer(pending("customer_number"), text)
+    if answer is not None and answer.get("type") == "number":
+        assert got is not None
+        assert got.get("type") == "number"
+        digits = "".join(ch for ch in got.get("number", "") if ch.isdigit())
+        assert digits.removeprefix("91") == answer["number"].removeprefix("+").removeprefix("91")
+    else:
+        assert got == answer

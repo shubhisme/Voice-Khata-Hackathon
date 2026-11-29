@@ -65,6 +65,27 @@ def normalize_whatsapp_number(raw: str | None) -> str | None:
     return value
 
 
+_INDIAN_MOBILE = re.compile(r"^(?:\+?91|0)?([6-9]\d{9})$")
+
+
+def spoken_whatsapp_number(raw: str) -> str:
+    """A number as a shopkeeper says it (ASCII digits): E.164 with a ``+``, or an Indian
+    mobile number of 10 digits starting 6-9, optionally after 0, 91 or +91, which gets
+    ``+91``. Raise ``ValueError`` otherwise."""
+    value = _PHONE_SEPARATORS.sub("", raw.strip())
+    indian = _INDIAN_MOBILE.match(value)
+    if indian:
+        return "+91" + indian.group(1)
+    if value.startswith("+"):
+        try:
+            normalized = normalize_whatsapp_number(value)
+        except ValueError:
+            normalized = None
+        if normalized is not None:
+            return normalized
+    raise ValueError("not a WhatsApp number")
+
+
 def clean_name(raw: str, *, max_length: int = 100) -> str:
     """Trim and collapse internal whitespace; must be non-empty."""
     value = " ".join(raw.split())

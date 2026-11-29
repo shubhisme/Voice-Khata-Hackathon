@@ -133,11 +133,12 @@ def test_reply_comes_from_the_graph_in_the_shops_language(
     login(client, language)  # a new shop: no customers yet
     response = client.post("/api/turn", json={"text": "Sharma ji ke 450 udhaar"})
     body = response.json()
-    assert body["status"] == "ok"  # no longer the 02 stub
+    # Feature 04: nobody is called Sharma here, so it asks before creating a customer.
+    assert body["status"] == "clarify"
     assert body["reply_language"] == language
     assert body["cards"] == []
     assert body["reply_text"] == messages.message(
-        messages.CUSTOMER_NOT_FOUND, Language(language), names="Sharma ji"
+        messages.ASK_NEW_CUSTOMER, Language(language), name="Sharma"
     )
     assert body["turn_id"]
 
@@ -373,7 +374,7 @@ def test_audio_success_transcribes_then_runs_the_turn_as_voice(
     assert body["transcript"] == spoken
     assert body["reply"]["input_text"] == spoken
     assert body["reply"]["source"] == "voice"
-    assert body["reply"]["status"] == "ok"  # name in Devanagari: not found by the 04 stub
+    assert body["reply"]["status"] == "clarify"  # a new shop: "Naya customer banayein?"
     assert spy.calls == [(spoken, "voice")]
     assert len(seen) == 1
     assert entry_count(db_factory) == before

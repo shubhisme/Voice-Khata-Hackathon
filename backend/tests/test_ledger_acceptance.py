@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
+from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,6 +16,7 @@ from helpers import signup
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.models import Customer, Entry, EntryKind, Language, Shop
+from app.models.entry import AppendOnlyError
 from app.services import ledger
 from app.services.ledger import LineItem
 from app.tenancy import shop_scoped_session, unscoped_session
@@ -43,7 +45,7 @@ def shop_session(db_factory: sessionmaker[Session]) -> tuple[uuid.UUID, sessionm
 
 
 def test_acceptance_1_saving_udhaar_creates_entry_with_all_fields(
-    shop_session: tuple[uuid.UUID, sessionmaker[Session]]
+    shop_session: tuple[uuid.UUID, sessionmaker[Session]],
 ) -> None:
     """[] Saving an udhaar creates an entry with raw text, shop, customer, amount,
     items, promise date, and timestamp."""
@@ -55,8 +57,8 @@ def test_acceptance_1_saving_udhaar_creates_entry_with_all_fields(
         assert customer is not None
 
         items = [
-            LineItem(name="चावल", qty=2, unit="kilo", amount_paise=30000),
-            LineItem(name="tel", qty=1.5),
+            LineItem(name="चावल", qty=Decimal("2"), unit="kilo", amount_paise=30000),
+            LineItem(name="tel", qty=Decimal("1.5")),
         ]
 
         result = ledger.record_udhaar(
@@ -101,7 +103,7 @@ def test_acceptance_1_saving_udhaar_creates_entry_with_all_fields(
 
 
 def test_acceptance_2_payment_300_against_200_oldest_plus_450_settles_correctly(
-    shop_session: tuple[uuid.UUID, sessionmaker[Session]]
+    shop_session: tuple[uuid.UUID, sessionmaker[Session]],
 ) -> None:
     """[] A 300 payment against 200 (oldest) + 450 settles the 200 fully and 100 of
     the 450; shown correctly."""
@@ -169,7 +171,7 @@ def test_acceptance_2_payment_300_against_200_oldest_plus_450_settles_correctly(
 
 
 def test_acceptance_3_nahi_nahi_540_tha_after_saving_450_results_in_net_540_with_audit_trail(
-    shop_session: tuple[uuid.UUID, sessionmaker[Session]]
+    shop_session: tuple[uuid.UUID, sessionmaker[Session]],
 ) -> None:
     """[] "Nahi nahi, 540 tha" after saving 450 results in a net 540 owed, with an
     audit trail of the correction."""
@@ -206,7 +208,6 @@ def test_acceptance_3_nahi_nahi_540_tha_after_saving_450_results_in_net_540_with
 
         # Two new entries: reversal and replacement
         assert len(corrected_result.created) == 2
-        reversal, replacement = corrected_result.created
 
         # Net balance should be 540
         assert corrected_result.settlement.balance_paise == 54000
@@ -249,7 +250,7 @@ def test_acceptance_3_nahi_nahi_540_tha_after_saving_450_results_in_net_540_with
 
 
 def test_acceptance_4_pichla_entry_hatao_reverses_only_last_entry(
-    shop_session: tuple[uuid.UUID, sessionmaker[Session]]
+    shop_session: tuple[uuid.UUID, sessionmaker[Session]],
 ) -> None:
     """[] "Pichla entry hatao" reverses only the last entry of that shop. Overpayment
     is recorded as customer credit, shown clearly."""
@@ -302,7 +303,7 @@ def test_acceptance_4_pichla_entry_hatao_reverses_only_last_entry(
 
 
 def test_acceptance_5_no_financial_row_ever_updated_or_deleted(
-    shop_session: tuple[uuid.UUID, sessionmaker[Session]]
+    shop_session: tuple[uuid.UUID, sessionmaker[Session]],
 ) -> None:
     """[] No financial row is ever updated or deleted in place (test)."""
     shop_id, factory = shop_session
@@ -313,26 +314,28 @@ def test_acceptance_5_no_financial_row_ever_updated_or_deleted(
 
         # Create an entry
         result = ledger.record_udhaar(db, customer.id, 45000)
-        entry = result.created[0]
+        entry_id = result.created[0].id
         db.commit()
 
         # Try to update the entry directly (should raise)
-        with pytest.raises(ledger.AppendOnlyError, match="append-only"):
-            entry.amount_paise = 54000
+        entry = db.get(Entry, entry_id)
+        assert entry is not None
+        entry.amount_paise = 54000
+        with pytest.raises(AppendOnlyError, match="append-only"):
             db.flush()
-
         db.rollback()
 
         # Try to delete the entry directly (should raise)
-        with pytest.raises(ledger.AppendOnlyError, match="append-only"):
-            db.delete(entry)
+        entry = db.get(Entry, entry_id)
+        assert entry is not None
+        db.delete(entry)
+        with pytest.raises(AppendOnlyError, match="append-only"):
             db.flush()
-
         db.rollback()
 
     # Verify entry still exists unchanged
     with shop_scoped_session(shop_id, factory) as db:
-        entry = db.query(Entry).filter(Entry.id == result.created[0].id).one()
+        entry = db.query(Entry).filter(Entry.id == entry_id).one()
         assert entry.amount_paise == 45000
 
 
@@ -340,7 +343,7 @@ def test_acceptance_5_no_financial_row_ever_updated_or_deleted(
 
 
 def test_acceptance_6_money_arithmetic_uses_integers_decimal_only(
-    shop_session: tuple[uuid.UUID, sessionmaker[Session]]
+    shop_session: tuple[uuid.UUID, sessionmaker[Session]],
 ) -> None:
     """[] Money arithmetic uses integers/Decimal only."""
     shop_id, factory = shop_session
@@ -412,19 +415,22 @@ def test_acceptance_via_http_all_scenarios(client: TestClient) -> None:
     assert correct_data["balance"]["balance_paise"] == 54000
     assert len(correct_data["created"]) == 2  # reversal + replacement
 
-    # Acceptance 2: Payment settlement
-    # First, create two udhaar entries
+    # Acceptance 2: Payment settlement, on a fresh customer (the first one already owes 540,
+    # which oldest-first settlement would rightly pay off first).
+    fresh = client.post("/api/customers", json={"name": "Verma ji"})
+    assert fresh.status_code == 201
+    fresh_id = fresh.json()["id"]
     client.post(
         "/api/entries",
-        json={"customer_id": customer_id, "kind": "udhaar", "amount_paise": 20000},
+        json={"customer_id": fresh_id, "kind": "udhaar", "amount_paise": 20000},
     )
     client.post(
         "/api/entries",
-        json={"customer_id": customer_id, "kind": "udhaar", "amount_paise": 45000},
+        json={"customer_id": fresh_id, "kind": "udhaar", "amount_paise": 45000},
     )
     payment_response = client.post(
         "/api/entries",
-        json={"customer_id": customer_id, "kind": "payment", "amount_paise": 30000},
+        json={"customer_id": fresh_id, "kind": "payment", "amount_paise": 30000},
     )
     assert payment_response.status_code == 201
     # Should have allocated 200 to first, 100 to second
@@ -434,7 +440,7 @@ def test_acceptance_via_http_all_scenarios(client: TestClient) -> None:
     assert allocations[1]["amount_paise"] == 10000
 
     # Acceptance 4: Undo last
-    undo_response = client.post("/api/entries/undo-last")
+    undo_response = client.post("/api/entries/undo-last", json={})
     assert undo_response.status_code == 200
     assert undo_response.json()["action"] == "undo_last"
 
@@ -449,4 +455,5 @@ def test_acceptance_via_http_all_scenarios(client: TestClient) -> None:
     entry_id = udhaar_response.json()["entry"]["id"]
     assert client.patch(f"/api/entries/{entry_id}", json={"amount_paise": 1000}).status_code == 405
     assert client.put(f"/api/entries/{entry_id}", json={"amount_paise": 1000}).status_code == 405
-    assert client.delete(f"/api/entries/{entry_id}").status_code == 405
+    # JSON content type, so the CSRF guard (415) lets the request reach routing.
+    assert client.request("DELETE", f"/api/entries/{entry_id}", json={}).status_code == 405

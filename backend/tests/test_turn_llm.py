@@ -90,6 +90,27 @@ def test_llm_name_not_in_the_utterance_is_never_matched(world: World) -> None:
     reply = turns.say("Sharma ji ke 450 udhaar")
     assert '"Amit Sharma"' in reply.reply_text
     assert turns.entries() == []
+    # Feature 04: an invented name is never matched, never offered as a new customer, and
+    # never remembered as an alias.
+    assert reply.status == "ok"
+    assert reply.reply_text == messages.message(
+        messages.CUSTOMER_NOT_FOUND, Language.MARATHI, names="Amit Sharma"
+    )
+    with turns.session() as db:
+        from sqlalchemy import func, select
+
+        from app.models import Customer, CustomerAlias
+
+        assert db.scalar(select(func.count()).select_from(Customer)) == 3  # the world's own
+        assert db.scalar(select(func.count()).select_from(CustomerAlias)) == 0
+
+
+def test_a_grounded_llm_name_is_resolved_by_code_in_any_script(world: World) -> None:
+    llm = FakeLlm([add(), LlmExtraction(entries=[entry("शर्मा काका", "450", "450")])])
+    turns = turns_with(world, llm)
+    assert turns.say("शर्मा काकांचे 450 उधार").status == "ok"
+    [row] = turns.entries()
+    assert row.customer_id == world.customer("patil", "Amit Sharma")
 
 
 def test_llm_items_and_promise_flow_through(world: World) -> None:
@@ -111,6 +132,68 @@ def test_llm_items_and_promise_flow_through(world: World) -> None:
     assert row.items == [{"name": "chawal", "qty": "2", "unit": "kilo"}]
     assert row.promise_phrase == "kal denge"
     assert row.promise_date is None
+
+
+# ------------------------------------------------------------- add_customer (04)
+
+
+def new_customer_intent() -> LlmClassification:
+    return LlmClassification(intent="add_customer", language="hinglish")
+
+
+def test_llm_add_customer_is_checked_by_code(world: World) -> None:
+    from app.services.llm import LlmNewCustomer
+
+    proposed = LlmNewCustomer(
+        name="Ramesh Yadav", area="Station Road", whatsapp_number="98765 43210"
+    )
+    llm = FakeLlm([new_customer_intent(), LlmExtraction(new_customer=proposed)])
+    turns = turns_with(world, llm, "sharma")
+    reply = turns.say("Naya customer Ramesh Yadav, Station Road, number 98765 43210")
+    assert reply.status == "ok", reply.reply_text
+    [card] = reply.cards
+    assert card.type == "customer_created"
+    assert card.customer_name == "Ramesh Yadav"
+    assert card.has_whatsapp is True
+
+
+def test_llm_new_customer_name_not_in_the_message_is_never_created(world: World) -> None:
+    from app.services.llm import LlmNewCustomer
+
+    invented = LlmNewCustomer(name="Mahesh Kumar")
+    llm = FakeLlm([new_customer_intent(), LlmExtraction(new_customer=invented)])
+    turns = turns_with(world, llm, "sharma")
+    reply = turns.say("naya customer Ramesh jodo")
+    assert reply.reply_text == messages.message(messages.ADD_CUSTOMER_NO_NAME, Language.HINGLISH)
+    assert reply.cards == []
+
+
+def test_llm_number_that_differs_from_the_message_is_asked(world: World) -> None:
+    from app.services.llm import LlmNewCustomer
+
+    proposed = LlmNewCustomer(name="Ramesh", whatsapp_number="98765 43211")
+    llm = FakeLlm([new_customer_intent(), LlmExtraction(new_customer=proposed)])
+    turns = turns_with(world, llm, "sharma")
+    reply = turns.say("Naya customer Ramesh, number 98765 43210")
+    assert reply.status == "clarify"
+    assert reply.reply_text == messages.message(messages.ASK_CUSTOMER_NUMBER, Language.HINGLISH)
+
+
+def test_llm_failure_on_add_customer_falls_back_to_the_rules(world: World) -> None:
+    llm = FakeLlm([new_customer_intent(), Garbage(), "still not json"])
+    turns = turns_with(world, llm, "sharma")
+    reply = turns.say("naya customer Ramesh jodo")
+    assert reply.status == "ok"
+    assert reply.cards[0].customer_name == "Ramesh"
+
+
+def test_an_empty_llm_extraction_is_invalid() -> None:
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        LlmExtraction.model_validate({"entries": []})
+    with pytest.raises(ValidationError):
+        LlmExtraction.model_validate({"nonsense": "?"})
 
 
 # ------------------------------------------------------------- retry / fallback
