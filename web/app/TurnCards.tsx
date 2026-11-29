@@ -4,8 +4,10 @@ import { useState } from "react";
 
 import { api } from "@/lib/api";
 import {
+  customerLabel,
   describeItem,
   knownCards,
+  type CustomerCreatedCard,
   type EntryReversedCard,
   type EntrySavedCard,
 } from "@/lib/cards";
@@ -50,7 +52,7 @@ function EntrySaved({ card }: { card: EntrySavedCard }) {
         <span className={card.kind === "payment" ? "badge badge-real" : "badge badge-mock"}>
           {label}
         </span>
-        <strong>{card.customer_name}</strong>
+        <strong>{customerLabel(card.customer_name, card.customer_area)}</strong>
         <span className="entry-amount">{formatINR(card.amount_paise)}</span>
       </div>
       {card.items.length > 0 && (
@@ -105,6 +107,28 @@ function EntryReversed({ card }: { card: EntryReversedCard }) {
   );
 }
 
+function CustomerCreated({ card }: { card: CustomerCreatedCard }) {
+  return (
+    <li className="entry-card">
+      <div className="entry-head">
+        <span className="badge badge-real">New customer</span>
+        <strong>{customerLabel(card.customer_name, card.customer_area)}</strong>
+      </div>
+      <div className="entry-foot">
+        <span className="small muted">
+          {card.has_whatsapp ? "WhatsApp number saved" : "WhatsApp number can be added later"}
+        </span>
+      </div>
+    </li>
+  );
+}
+
+function cardKey(card: ReturnType<typeof knownCards>[number]): string {
+  if (card.type === "entry_saved") return card.entry_id;
+  if (card.type === "entry_reversed") return card.reversal_entry_id;
+  return `new-${card.customer_id}`;
+}
+
 export function TurnCards({ cards }: { cards: readonly TurnCard[] }) {
   const known = knownCards(cards);
   if (known.length === 0) return null;
@@ -112,9 +136,11 @@ export function TurnCards({ cards }: { cards: readonly TurnCard[] }) {
     <ul className="entry-cards">
       {known.map((card) =>
         card.type === "entry_saved" ? (
-          <EntrySaved key={card.entry_id} card={card} />
+          <EntrySaved key={cardKey(card)} card={card} />
+        ) : card.type === "entry_reversed" ? (
+          <EntryReversed key={cardKey(card)} card={card} />
         ) : (
-          <EntryReversed key={card.reversal_entry_id} card={card} />
+          <CustomerCreated key={cardKey(card)} card={card} />
         ),
       )}
     </ul>

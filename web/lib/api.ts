@@ -41,6 +41,14 @@ export interface CustomerSummary {
   limit_is_default: boolean;
   over_limit: boolean;
   has_whatsapp: boolean;
+  // Feature 04: remembered spoken names, removable on the customers page.
+  aliases: AliasBrief[];
+}
+
+export interface AliasBrief {
+  id: string;
+  alias_display: string;
+  source: "clarification" | "manual";
 }
 
 export type ApiResult<T> =
@@ -75,7 +83,7 @@ function errorText(status: number, body: unknown): string {
 export async function api<T>(
   path: string,
   options: {
-    method?: "GET" | "POST" | "PATCH";
+    method?: "GET" | "POST" | "PATCH" | "DELETE";
     body?: unknown;
     signal?: AbortSignal;
     // A non-JSON body (the mic recording). The content type is the recorder's own.

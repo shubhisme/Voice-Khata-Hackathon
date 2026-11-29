@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { describeItem, isUndoPath, knownCards } from "./cards.ts";
+import { customerLabel, describeItem, isUndoPath, knownCards } from "./cards.ts";
 
 const ID = "0f192b35-39e3-4eb2-88f6-f8fbc1cac825";
 const saved = {
@@ -54,4 +54,27 @@ test("money must be integer paise", () => {
 test("describeItem joins quantity, unit and name", () => {
   assert.equal(describeItem({ name: "chawal", qty: "2", unit: "kilo" }), "2 kilo chawal");
   assert.equal(describeItem({ name: "doodh" }), "doodh");
+});
+
+test("customer_created cards are known; the area is optional on entry cards", () => {
+  const created = {
+    type: "customer_created",
+    customer_id: ID,
+    customer_name: "Zubair",
+    customer_area: null,
+    has_whatsapp: false,
+  };
+  const withArea = { ...saved, customer_area: "Station Road" };
+  assert.deepEqual(
+    knownCards([created, withArea, saved]).map((c) => c.type),
+    ["customer_created", "entry_saved", "entry_saved"],
+  );
+  assert.deepEqual(knownCards([{ ...created, has_whatsapp: "yes" }]), []);
+  assert.deepEqual(knownCards([{ ...saved, customer_area: 42 }]), []);
+});
+
+test("customerLabel shows the area only when the backend sent one", () => {
+  assert.equal(customerLabel("Rakesh Sharma", "Station Road"), "Rakesh Sharma · Station Road");
+  assert.equal(customerLabel("Anil Verma", null), "Anil Verma");
+  assert.equal(customerLabel("Anil Verma", undefined), "Anil Verma");
 });

@@ -4,13 +4,71 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { RequireAuth } from "@/components/RequireAuth";
-import { api, languageLabel, type CustomerSummary } from "@/lib/api";
+import { api, languageLabel, type AliasBrief, type CustomerSummary } from "@/lib/api";
 import { formatINR } from "@/lib/money";
 
-// Read-only. Every amount and the over-limit flag come from the backend (GET
-// /api/customers/summary, computed with the ledger's settle()); this page only formats them.
+// Every amount and the over-limit flag come from the backend (GET /api/customers/summary,
+// computed with the ledger's settle()); this page only formats them. The one write here is
+// removing a remembered name (feature 04), which never touches the ledger.
 
-function CustomerTable({ rows }: { rows: CustomerSummary[] }) {
+function Aliases({
+  customerId,
+  aliases,
+  onRemoved,
+}: {
+  customerId: string;
+  aliases: AliasBrief[];
+  onRemoved: (aliasId: string) => void;
+}) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function remove(alias: AliasBrief) {
+    setBusy(alias.id);
+    setError(null);
+    const result = await api<null>(`/api/customers/${customerId}/aliases/${alias.id}`, {
+      method: "DELETE",
+    });
+    setBusy(null);
+    if (result.ok) onRemoved(alias.id);
+    else setError(result.error);
+  }
+
+  if (aliases.length === 0) return <span className="muted">—</span>;
+  return (
+    <div>
+      <ul className="alias-list">
+        {aliases.map((alias) => (
+          <li key={alias.id}>
+            <span>“{alias.alias_display}”</span>
+            <button
+              type="button"
+              className="alias-remove"
+              onClick={() => void remove(alias)}
+              disabled={busy === alias.id}
+              aria-label={`Forget “${alias.alias_display}”`}
+            >
+              {busy === alias.id ? "Removing…" : "Remove"}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error && (
+        <p className="error small" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function CustomerTable({
+  rows,
+  onAliasRemoved,
+}: {
+  rows: CustomerSummary[];
+  onAliasRemoved: (customerId: string, aliasId: string) => void;
+}) {
   return (
     <table>
       <thead>
@@ -21,6 +79,7 @@ function CustomerTable({ rows }: { rows: CustomerSummary[] }) {
           <th>Advance</th>
           <th>Credit limit</th>
           <th>WhatsApp</th>
+          <th>Also called</th>
         </tr>
       </thead>
       <tbody>
@@ -55,6 +114,13 @@ function CustomerTable({ rows }: { rows: CustomerSummary[] }) {
                 <span className="muted">number not added</span>
               )}
             </td>
+            <td>
+              <Aliases
+                customerId={row.id}
+                aliases={row.aliases ?? []}
+                onRemoved={(aliasId) => onAliasRemoved(row.id, aliasId)}
+              />
+            </td>
           </tr>
         ))}
       </tbody>
@@ -83,7 +149,18 @@ function CustomerList() {
   if (error) return <p className="error">Could not load customers: {error}</p>;
   if (!rows) return <p className="muted">Loading…</p>;
   if (rows.length === 0) return <p className="muted">No customers yet.</p>;
-  return <CustomerTable rows={rows} />;
+
+  function aliasRemoved(customerId: string, aliasId: string) {
+    setRows((current) =>
+      (current ?? []).map((row) =>
+        row.id === customerId
+          ? { ...row, aliases: row.aliases.filter((a) => a.id !== aliasId) }
+          : row,
+      ),
+    );
+  }
+
+  return <CustomerTable rows={rows} onAliasRemoved={aliasRemoved} />;
 }
 
 export function CustomersView() {
@@ -98,8 +175,9 @@ export function CustomersView() {
             </Link>
           </div>
           <p className="muted">
-            {shop.name} · amounts are what the ledger says today. Adding udhaar and payments
-            arrives with the input box.
+            {shop.name} · amounts are what the ledger says today. “Also called” lists the
+            spoken names remembered after you answered “which one?”; remove one and that name
+            is asked about again.
           </p>
           <CustomerList />
         </section>
