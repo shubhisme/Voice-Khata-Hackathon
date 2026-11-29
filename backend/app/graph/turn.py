@@ -8,6 +8,7 @@ and every change to the reply shape below only adds fields or card types.
 from __future__ import annotations
 
 import uuid
+from datetime import date
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -49,6 +50,10 @@ class EntrySavedCard(TurnCard):
     balance_paise: int
     items: list[dict[str, Any]] = Field(default_factory=list)
     promise_phrase: str | None = None
+    # Feature 05: the date code resolved from the phrase, and "28 Nov, Sat" for display (the
+    # same in every language). None when there is no phrase or the shopkeeper skipped it.
+    promise_date: date | None = None
+    promise_date_display: str | None = None
     undo: UndoAction
     # Feature 04: the customer's area, set only when another customer of the shop shares a
     # word of this name ("Rakesh Sharma" / "Sunita Sharma"), so the shopkeeper sees which one.

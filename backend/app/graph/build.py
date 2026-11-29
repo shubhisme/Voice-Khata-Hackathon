@@ -8,8 +8,10 @@
       │                                           ├─> clarify_new_customer (pause, "naya?")
       │                                           │     (both loop back until every entry has
       │                                           │      a customer, or the turn is dropped)
-      │                                           └─> resolve_dates -> credit_check -> persist
-      │                                                 -> notify_customer
+      │                                           └─> resolve_dates ─┬─> clarify_date (pause,
+      │                                                 │   "kab tak?"), then back to resolve_dates
+      │                                                 └─> credit_check -> persist
+      │                                                       -> notify_customer
       ├─ add_customer ───> extract_customer ─┬─> clarify_add_customer (pause: bad number,
       │                                      │     or the name is already a customer)
       │                                      └─> create_customer
@@ -19,7 +21,8 @@
     ... all paths end in compose_reply.
 
 Any outcome that stops a turn early (not found, no customer, cancelled, AI unavailable,
-save failed) goes straight to compose_reply. Stubs: resolve_dates (05), credit_check (10),
+save failed) goes straight to compose_reply. resolve_dates (05) sets promise dates in code
+and loops through clarify_date for a phrase it cannot read. Stubs: credit_check (10),
 notify_customer (08).
 """
 
@@ -40,10 +43,12 @@ from app.nodes.add_customer import (
 )
 from app.nodes.clarify import (
     clarify_customer,
+    clarify_date,
     clarify_entry,
     clarify_new_customer,
     first_ambiguous,
     first_issue,
+    first_undated,
     first_unknown,
 )
 from app.nodes.classify_intent import classify_intent
@@ -103,6 +108,13 @@ def route_customers(
     return "resolve_dates"
 
 
+def route_dates(state: TurnState) -> Literal["clarify_date", "credit_check", "compose_reply"]:
+    """A promise phrase code could not read is asked about, after customer and amount."""
+    if state.get("outcome") is not None:
+        return "compose_reply"
+    return "clarify_date" if first_undated(entries_of(state)) is not None else "credit_check"
+
+
 def route_new_customer(
     state: TurnState,
 ) -> Literal["clarify_add_customer", "create_customer", "compose_reply"]:
@@ -130,6 +142,7 @@ def build_graph() -> StateGraph[TurnState, TurnContext, Any, Any]:
     graph.add_node("clarify_add_customer", clarify_add_customer)
     graph.add_node("create_customer", create_customer)
     graph.add_node("resolve_dates", resolve_dates)
+    graph.add_node("clarify_date", clarify_date)
     graph.add_node("credit_check", credit_check)
     graph.add_node("persist", persist)
     graph.add_node("notify_customer", notify_customer)
@@ -147,7 +160,8 @@ def build_graph() -> StateGraph[TurnState, TurnContext, Any, Any]:
     graph.add_conditional_edges("extract_customer", route_new_customer)
     graph.add_conditional_edges("clarify_add_customer", route_new_customer)
     graph.add_edge("create_customer", "compose_reply")
-    graph.add_edge("resolve_dates", "credit_check")
+    graph.add_conditional_edges("resolve_dates", route_dates)
+    graph.add_edge("clarify_date", "resolve_dates")
     graph.add_edge("credit_check", "persist")
     graph.add_conditional_edges("persist", route_after_persist)
     graph.add_edge("notify_customer", "compose_reply")

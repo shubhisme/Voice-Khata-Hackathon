@@ -59,7 +59,10 @@ function EntrySaved({ card }: { card: EntrySavedCard }) {
         <p className="small muted">{card.items.map(describeItem).join(", ")}</p>
       )}
       {card.promise_phrase && (
-        <p className="small muted">Promise: “{card.promise_phrase}” (date from step 05)</p>
+        <p className="small muted">
+          Promise: “{card.promise_phrase}”
+          {card.promise_date_display ? ` · ${card.promise_date_display}` : ""}
+        </p>
       )}
       <div className="entry-foot">
         <span className="small">

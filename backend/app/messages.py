@@ -41,6 +41,8 @@ BALANCE_DUE: Final = "balance_due"
 BALANCE_ADVANCE: Final = "balance_advance"
 BALANCE_CLEAR: Final = "balance_clear"
 PROMISE_NOTED: Final = "promise_noted"
+PROMISE_NO_DATE: Final = "promise_no_date"
+ASK_DATE: Final = "ask_date"
 ASK_AMOUNT: Final = "ask_amount"
 ASK_AMOUNT_CONFIRM: Final = "ask_amount_confirm"
 ASK_DIRECTION: Final = "ask_direction"
@@ -214,10 +216,31 @@ CATALOGUE: Final[dict[str, dict[Language, str]]] = {
         Language.GUJARATI: "હવે હિસાબ બરાબર.",
     },
     PROMISE_NOTED: {
-        Language.HINGLISH: 'Waada likha: "{phrase}". Tareekh nikalna step 05 mein aayega.',
-        Language.HINDI: 'वादा लिखा: "{phrase}"। तारीख निकालना स्टेप 05 में आएगा।',
-        Language.MARATHI: 'वचन लिहिले: "{phrase}". तारीख काढणे स्टेप 05 मध्ये येईल.',
-        Language.GUJARATI: 'વાયદો લખ્યો: "{phrase}". તારીખ કાઢવાનું સ્ટેપ 05 માં આવશે.',
+        Language.HINGLISH: 'Waada: "{phrase}" ({date}).',
+        Language.HINDI: 'वादा: "{phrase}" ({date})।',
+        Language.MARATHI: 'वचन: "{phrase}" ({date}).',
+        Language.GUJARATI: 'વાયદો: "{phrase}" ({date}).',
+    },
+    PROMISE_NO_DATE: {
+        Language.HINGLISH: 'Waada likha: "{phrase}" (tareekh nahi likhi).',
+        Language.HINDI: 'वादा लिखा: "{phrase}" (तारीख नहीं लिखी)।',
+        Language.MARATHI: 'वचन लिहिले: "{phrase}" (तारीख लिहिली नाही).',
+        Language.GUJARATI: 'વાયદો લખ્યો: "{phrase}" (તારીખ લખી નથી).',
+    },
+    ASK_DATE: {
+        Language.HINGLISH: (
+            '{name} ka "{phrase}" kab tak hai? Jaise "kal" ya "agle somvar" boliye, ya "pata nahi".'
+        ),
+        Language.HINDI: (
+            '{name} का "{phrase}" कब तक है? जैसे "कल" या "अगले सोमवार" बोलिए, या "पता नहीं"।'
+        ),
+        Language.MARATHI: (
+            '{name} यांचे "{phrase}" कधीपर्यंत आहे? जसे "उद्या" किंवा "पुढच्या सोमवारी" सांगा, '
+            'किंवा "माहीत नाही".'
+        ),
+        Language.GUJARATI: (
+            '{name} નું "{phrase}" ક્યારે સુધી છે? જેમ કે "કાલે" અથવા "આવતા સોમવારે" કહો, અથવા "ખબર નથી".'
+        ),
     },
     ASK_AMOUNT: {
         Language.HINGLISH: "{name} ka kitna amount likhun? Sirf amount boliye, jaise 450.",

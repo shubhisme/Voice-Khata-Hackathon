@@ -29,6 +29,7 @@ from app.graph.state import ExtractedEntry, TurnContext, TurnState, dump_entries
 from app.models import EntryKind, Language
 from app.nodes.common import language_of
 from app.services import ledger
+from app.services.dates import resolve_promise, today_ist
 from app.services.ledger import MAX_ENTRY_PAISE
 from app.services.numbers import format_inr
 from app.services.resolve import display_name
@@ -44,6 +45,7 @@ PendingKind = Literal[
     "new_customer",  # "Naya customer banayein?" for an entry's unknown name
     "customer_number",  # add_customer: the number was not valid
     "duplicate_customer",  # add_customer: the name is already a customer
+    "date",  # feature 05: the promise phrase could not be turned into a date
 ]
 
 
@@ -67,11 +69,12 @@ class Pending(TypedDict):
 
 
 class Answer(TypedDict, total=False):
-    type: Literal["amount", "yes", "no", "direction", "choice", "cancel", "number", "skip"]
+    type: Literal["amount", "yes", "no", "direction", "choice", "cancel", "number", "skip", "date"]
     amount_paise: int
     direction: Literal["udhaar", "payment"]
     customer_id: str
     number: str  # customer_number: the digits as said; validated by the node
+    phrase: str  # date: the words said, resolved by the node against today's date
 
 
 def entry_issue(entry: ExtractedEntry) -> PendingKind | None:
@@ -313,4 +316,51 @@ def clarify_new_customer(state: TurnState, runtime: Runtime[TurnContext]) -> dic
         return {"outcome": "cancelled"}
     for e in _same_name(entries, entry):
         e.resolution = "new"
+    return {"entries": dump_entries(entries), "clarified": True}
+
+
+def needs_date(entry: ExtractedEntry) -> bool:
+    """An udhaar with a promise phrase whose date is not known and was not skipped."""
+    return (
+        entry.direction == "udhaar"
+        and bool(entry.promise_phrase)
+        and entry.promise_date is None
+        and not entry.date_skipped
+    )
+
+
+def first_undated(entries: list[ExtractedEntry]) -> int | None:
+    for index, entry in enumerate(entries):
+        if needs_date(entry):
+            return index
+    return None
+
+
+def date_question(state: TurnState, entry: ExtractedEntry) -> str:
+    return messages.message(
+        messages.ASK_DATE,
+        language_of(state),
+        name=entry.customer_as_spoken or "",
+        phrase=entry.promise_phrase or "",
+    )
+
+
+def clarify_date(state: TurnState, runtime: Runtime[TurnContext]) -> dict[str, Any]:
+    """ "Kab tak?" for a promise phrase code could not read. A date phrase sets the date;
+    "pata nahi" saves the entry with no date and the phrase as spoken."""
+    entries = entries_of(state)
+    index = first_undated(entries)
+    if index is None:  # pragma: no cover - the router only sends an undated entry
+        return {}
+    entry = entries[index]
+    pending = _pending(state, runtime, "date", index, date_question(state, entry))
+    answer: Answer = interrupt(pending)
+    if answer.get("type") == "cancel":
+        return {"outcome": "cancelled"}
+    if answer.get("type") == "skip":
+        entry.date_skipped = True
+    elif answer.get("type") == "date":
+        found = resolve_promise(answer.get("phrase", ""), today=today_ist(runtime.context.now()))
+        if found.date is not None:
+            entry.promise_date = found.date
     return {"entries": dump_entries(entries), "clarified": True}

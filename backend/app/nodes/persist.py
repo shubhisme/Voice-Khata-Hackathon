@@ -144,6 +144,7 @@ def persist(state: TurnState, runtime: Runtime[TurnContext]) -> dict[str, Any]:
                 balance_paise=balances[customer_id],
                 items=list(row.items or []),
                 promise_phrase=row.promise_phrase,
+                promise_date=row.promise_date.isoformat() if row.promise_date else None,
             )
         )
     return {"outcome": "saved", "saved": saved, "created": created}

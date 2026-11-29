@@ -3,6 +3,8 @@ fall back, the "AI unavailable" reply, prompt contents, and no arithmetic by the
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 from pydantic import BaseModel
 from sqlalchemy.orm import Session, sessionmaker
@@ -131,7 +133,7 @@ def test_llm_items_and_promise_flow_through(world: World) -> None:
     [row] = turns.entries()
     assert row.items == [{"name": "chawal", "qty": "2", "unit": "kilo"}]
     assert row.promise_phrase == "kal denge"
-    assert row.promise_date is None
+    assert row.promise_date == date(2026, 11, 29)  # kal, today Sat 28 Nov (IST)
 
 
 # ------------------------------------------------------------- add_customer (04)

@@ -33,6 +33,8 @@ CODES = [
     messages.BALANCE_ADVANCE,
     messages.BALANCE_CLEAR,
     messages.PROMISE_NOTED,
+    messages.PROMISE_NO_DATE,
+    messages.ASK_DATE,
     messages.ASK_AMOUNT,
     messages.ASK_AMOUNT_CONFIRM,
     messages.ASK_DIRECTION,
@@ -102,7 +104,14 @@ def test_scripts_follow_the_language(code: str) -> None:
 
 
 def test_turn_templates_use_only_their_documented_fields() -> None:
-    fields = {"name": "N", "amount": "A", "balance": "B", "phrase": "P", "options": "O"}
+    fields = {
+        "name": "N",
+        "amount": "A",
+        "balance": "B",
+        "phrase": "P",
+        "options": "O",
+        "date": "D",
+    }
     fields |= {"names": "N", "action": "X", "step": "07", "kind": "K", "old": "O", "new": "W"}
     fields |= {"option": "O", "existing": "E", "item": "I", "number": "+91******3210"}
     for code in CODES:

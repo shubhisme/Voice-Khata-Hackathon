@@ -4,6 +4,6 @@ node is unit-testable without a network.
 
 Real: ``classify_intent``, ``extract_entries``, ``clarify`` (the pause/resume questions),
 ``persist``, ``undo_correct``, ``compose_reply``.
-Stubs, each replaced by a later step: ``resolve_customer`` (04), ``resolve_dates`` (05),
-``credit_check`` (10), ``notify_customer`` (08).
+``resolve_customer`` (04) and ``resolve_dates`` (05) are real since their features.
+Stubs, each replaced by a later step: ``credit_check`` (10), ``notify_customer`` (08).
 """

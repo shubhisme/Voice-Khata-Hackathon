@@ -135,6 +135,9 @@ class ExtractedEntry(BaseModel):
     normalized_key: str | None = None
     new_customer_name: str | None = None
     remember_alias: bool = False
+    # Feature 05: the shopkeeper answered "pata nahi" to the date question; the phrase is
+    # kept as spoken and no date is stored.
+    date_skipped: bool = False
 
 
 class RosterEntry(TypedDict):
@@ -156,6 +159,7 @@ class SavedFact(TypedDict):
     balance_paise: int
     items: list[dict[str, Any]]
     promise_phrase: str | None
+    promise_date: str | None  # ISO date, resolved by code (feature 05)
 
 
 class ReversalFact(TypedDict):

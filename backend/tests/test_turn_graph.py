@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import unicodedata
 import uuid
+from datetime import date
 
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
@@ -324,7 +325,7 @@ def test_devanagari_and_gujarati_text_is_stored_unchanged(patil: Turns) -> None:
     assert (rows[2].raw_text or "").encode() == nfd.encode()
     assert [r.amount_paise for r in rows] == [45_000, 30_000, 15_000]
     assert rows[0].promise_phrase == "उद्या देतील"
-    assert rows[0].promise_date is None  # dates are step 05
+    assert rows[0].promise_date == date(2026, 11, 29)  # उद्या, today Sat 28 Nov (IST)
 
 
 def test_a_name_in_devanagari_resolves_to_the_roman_roster_name(patil: Turns, world: World) -> None:
@@ -440,7 +441,6 @@ def test_the_graph_has_every_spec_node() -> None:
 @pytest.mark.parametrize(
     ("module", "step"),
     [
-        ("app.nodes.resolve_dates", "05"),
         ("app.nodes.credit_check", "10"),
         ("app.nodes.notify_customer", "08"),
     ],
