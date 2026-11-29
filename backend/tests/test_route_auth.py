@@ -57,6 +57,7 @@ def test_route_table_is_not_empty_and_allowlist_is_exact() -> None:
         ("GET", "/api/status"),
         ("POST", "/api/auth/signup"),
         ("POST", "/api/auth/login"),
+        ("GET", "/api/pay/{shop_id}/{customer_id}/{amount_paise}/{signature}"),
     }
     assert expected == PUBLIC_ROUTES
 
