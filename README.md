@@ -5,13 +5,14 @@ dictates one sentence, and the entry is logged, totalled, confirmed to the custo
 WhatsApp, and followed up with polite reminders. See [SPEC.md](SPEC.md).
 
 > **Current state: skeleton (12), login and multi-tenancy (01), seed data (11), input and
-> STT (02), intent and extraction (03), customer resolution (04) and the ledger core (06), all `partial`.** The stack
+> STT (02), intent and extraction (03), customer resolution (04), ledger core (06), date resolution (05), queries and balance (07), and reminders & UPI (09, `partial`).** The stack
 > boots with no keys, lets a shop log in, and understands udhaar, payments, undo and
 > corrections typed into one box (mock rules by default, Groq when configured), saving them
 > to the ledger. Customer resolution (04) matches names across scripts and honorifics and
 > remembers aliases. Dates (05) are resolved in code (kal, parso, agle somvar, hafte bhar mein, mahine ke end tak; festivals and N-tarikh ask instead).
 > Balance questions, lists (top owed, overdue, recently paid) and "Aaj ka hisaab" (07, `partial`) are answered read-only from the ledger, with a big ₹ card (no reliability badge until 10; tests written, not run on the dev machine).
-> WhatsApp (08), reminders (09) and credit limits (10) are **not built yet**.
+> Reminders (09, `partial`) are auto-scheduled for the day after a promise date, with tone escalation (gentle → firm → final) and UPI pay links (idempotent worker, Twilio stub).
+> WhatsApp confirmation (08) and credit limits (10) are **not built yet**.
 > [SPEC.md](SPEC.md) §10 is the honest per-feature status.
 
 ## Run it
