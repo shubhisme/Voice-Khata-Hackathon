@@ -61,3 +61,13 @@ A feature is done only when **all** hold:
 3. Implement, run tests, run compose, update status.
 4. Commit with message `feat(NN): <name>`. Do not start the next feature until DoD is met.
 5. If a requirement is ambiguous or an external service behaves differently from the spec, choose the safest simple option, note it under "Deviations" in the feature file, and continue.
+
+## 8. Testing enforcement
+**After EVERY subtask (feature implementation, bug fix, refactor):**
+1. Run `make test-unit` and paste the full output in your reply.
+2. If the subtask affects the graph/turn pipeline, also run `make test-graph` and paste the output.
+3. If the subtask affects the end-to-end flow, also run `make smoke` and paste the output.
+4. Only after all relevant tests pass (or you document why they cannot run), update the Implementation Status in SPEC.md.
+5. If a test cannot run (missing Docker, environment issues), explicitly state that and explain why. Never claim a test passed without showing real output.
+
+The slash command `/verify` runs `make verify` (unit + graph + smoke) and shows a combined summary.

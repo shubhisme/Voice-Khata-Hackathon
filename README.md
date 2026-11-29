@@ -332,6 +332,57 @@ Balances are computed only in code by `app/services/settlement.py`: payments set
 all money is integer paise. The contract for other features (fields, order key, service
 functions, HTTP routes) is in [`docs/contracts/ledger.md`](docs/contracts/ledger.md).
 
+## Testing
+
+Voice Khata has comprehensive test coverage. See [TESTING.md](TESTING.md) for details.
+
+**Quick start:**
+
+```bash
+# Using Make (Linux/macOS)
+make test-unit        # Run unit tests
+make test-graph       # Run graph/pipeline tests
+make smoke            # Full end-to-end smoke test
+make verify           # Run everything
+
+# Using PowerShell (Windows)
+scripts/test-unit.ps1
+scripts/test-graph.ps1
+scripts/smoke.ps1
+
+# Using pytest directly
+cd backend
+python -m pytest tests/unit/        # Unit tests
+python -m pytest tests/graph/       # Graph tests
+```
+
+**Test organization:**
+- `backend/tests/unit/` — Unit tests (services, models, utilities, APIs)
+- `backend/tests/graph/` — Graph/pipeline tests with golden utterances
+- `scripts/smoke.sh` / `scripts/smoke.ps1` — Full Docker Compose smoke test
+
+**Coverage:**
+- Number parsing across Hindi/Marathi/Gujarati (sau, dedh sau, etc.)
+- Date resolution (kal, parso, agle somvar, etc.)
+- Settlement logic (oldest-first, overpayment credit)
+- Reliability scoring
+- Tenant isolation
+- Customer resolution (fuzzy matching, transliteration)
+- WhatsApp message formatting and inbound classification
+- Reminders (tone escalation, quiet hours, UPI links)
+- Full turn pipeline with golden utterances from SPEC.md §5.2
+
+All tests run in mock mode (no API keys needed) against SQLite with in-memory checkpointer.
+
+**FAKE_NOW for testing:** Set `FAKE_NOW="2024-11-30T14:30:00+05:30"` to test time-dependent logic.
+
+The worker's `--run-once` mode runs all jobs once and exits (useful for testing):
+```bash
+docker compose exec api python -m app.worker --run-once
+```
+
+For Claude-based workflows, use the `/verify` slash command to run all tests and show a summary.
+
 ## Development (without Docker)
 
 ```bash

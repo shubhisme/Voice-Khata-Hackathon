@@ -68,6 +68,7 @@ from app.nodes.notify_customer import notify_customer
 from app.nodes.persist import persist
 from app.nodes.resolve_customer import resolve_customer
 from app.nodes.resolve_dates import resolve_dates
+from app.nodes.set_limit import handle_set_limit
 from app.nodes.undo_correct import handle_correct, handle_undo
 
 TurnGraph = CompiledStateGraph[TurnState, TurnContext, Any, Any]
@@ -80,6 +81,7 @@ def route_intent(
     "extract_customer",
     "handle_undo",
     "handle_correct",
+    "handle_set_limit",
     "extract_query",
     "answer_summary",
     "compose_reply",
@@ -99,6 +101,8 @@ def route_intent(
         return "handle_undo"
     if intent == "correct_last":
         return "handle_correct"
+    if intent == "set_limit":
+        return "handle_set_limit"
     return "compose_reply"
 
 
@@ -187,6 +191,7 @@ def build_graph() -> StateGraph[TurnState, TurnContext, Any, Any]:
     graph.add_node("notify_customer", notify_customer)
     graph.add_node("handle_undo", handle_undo)
     graph.add_node("handle_correct", handle_correct)
+    graph.add_node("handle_set_limit", handle_set_limit)
     graph.add_node("extract_query", extract_query)
     graph.add_node("answer_balance", answer_balance)
     graph.add_node("answer_list", answer_list)
@@ -210,6 +215,7 @@ def build_graph() -> StateGraph[TurnState, TurnContext, Any, Any]:
     graph.add_edge("notify_customer", "compose_reply")
     graph.add_conditional_edges("handle_undo", route_after_reversal)
     graph.add_conditional_edges("handle_correct", route_after_reversal)
+    graph.add_edge("handle_set_limit", "compose_reply")
     graph.add_conditional_edges("extract_query", route_query)
     graph.add_edge("answer_balance", "compose_reply")
     graph.add_edge("answer_list", "compose_reply")

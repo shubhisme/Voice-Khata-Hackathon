@@ -50,6 +50,12 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     worker_heartbeat_seconds: int = Field(default=60, ge=1)
 
+    # Testing
+    # FAKE_NOW: ISO 8601 datetime string (e.g., "2024-11-30T14:30:00+05:30") to override
+    # the current time for testing reminders and date-sensitive logic. Used by tests and
+    # the worker's --run-once mode.
+    fake_now: str | None = None
+
     @field_validator("*", mode="before")
     @classmethod
     def _blank_means_unset(cls, value: object, info: ValidationInfo) -> object:

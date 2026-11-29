@@ -6,8 +6,6 @@
 .ruff_cache
 .coverage
 htmlcov
-tests
-requirements-dev.txt
 .env
 .env.*
 *.db

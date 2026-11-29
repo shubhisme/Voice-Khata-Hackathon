@@ -1,0 +1,77 @@
+# Voice Khata — dev-only compose: db + api, for local web/worker development
+#
+# This is a subset of docker-compose.yml, without web/worker/ngrok. Use it when you want
+# to run the web or worker from your IDE or terminal while pointing them at a containerized
+# API and Postgres.
+#
+# Start:   docker compose -f docker-compose.dev.yml -p voice-khata-dev up -d
+# or:      make dev
+#
+# Your local web/.env.local or terminal should then use:
+#   API_INTERNAL_URL=http://localhost:8000  (web)
+#   DATABASE_URL=postgresql+psycopg://voicekhata:voicekhata@localhost:5432/voicekhata  (worker)
+
+x-backend-env: &backend-env
+  MOCK_MODE: ${MOCK_MODE:-}
+  GROQ_API_KEY: ${GROQ_API_KEY:-}
+  GROQ_LLM_MODEL: ${GROQ_LLM_MODEL:-}
+  GROQ_STT_MODEL: ${GROQ_STT_MODEL:-}
+  TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+  TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+  TWILIO_WHATSAPP_FROM: ${TWILIO_WHATSAPP_FROM:-}
+  NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+  NGROK_API_URL: ${NGROK_API_URL:-http://ngrok:4040}
+  INDIC_STT_URL: ${INDIC_STT_URL:-}
+  PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+  DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://voicekhata:voicekhata@db:5432/voicekhata}
+  APP_SECRET: ${APP_SECRET:-dev-only-insecure-secret-change-me}
+  SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-168}
+  SEED_DEMO: ${SEED_DEMO:-true}
+  DEMO_CUSTOMER_PHONES: ${DEMO_CUSTOMER_PHONES:-}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  WORKER_HEARTBEAT_SECONDS: ${WORKER_HEARTBEAT_SECONDS:-60}
+
+services:
+  db:
+    image: postgres:16.16-alpine
+    environment:
+      POSTGRES_USER: voicekhata
+      POSTGRES_PASSWORD: voicekhata
+      POSTGRES_DB: voicekhata
+    volumes:
+      - db-data-dev:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"  # Published for local web/worker access
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U voicekhata -d voicekhata"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./backend
+    environment:
+      <<: *backend-env
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    init: true
+    restart: unless-stopped
+
+volumes:
+  db-data-dev:
