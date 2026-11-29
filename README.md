@@ -9,7 +9,7 @@ WhatsApp, and followed up with polite reminders. See [SPEC.md](SPEC.md).
 > boots with no keys, lets a shop log in, and understands udhaar, payments, undo and
 > corrections typed into one box (mock rules by default, Groq when configured), saving them
 > to the ledger. Customer resolution (04) matches names across scripts and honorifics and
-> remembers aliases. Dates (05), balance queries and summaries (07),
+> remembers aliases. Dates (05) are resolved in code (kal, parso, agle somvar, hafte bhar mein, mahine ke end tak; festivals and N-tarikh ask instead). Balance queries and summaries (07),
 > WhatsApp (08), reminders (09) and credit limits (10) are **not built yet**.
 > [SPEC.md](SPEC.md) §10 is the honest per-feature status.
 
@@ -180,7 +180,6 @@ classify_intent ─┬─ add_udhaar / record_payment ─> extract_entries ─> 
   checkpointer (unverified; falls back to process memory if it cannot start).
 
 **Stubbed for now, each replaced by its own step:**
-- **Dates (05):** "kal denge" is kept as the promise phrase; no date is computed yet.
 - **Credit check (10)** and **WhatsApp confirmation (08)** do nothing yet.
 - **Balance questions, lists and the daily summary (07), reminders (09), limits (10) and
   adding customers (04)** are recognised and answered with "this arrives in step NN";

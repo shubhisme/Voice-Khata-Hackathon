@@ -25,6 +25,9 @@ export interface EntrySavedCard {
   balance_paise: number;
   items: LineItem[];
   promise_phrase: string | null;
+  // Feature 05: the date code resolved and its display, "28 Nov, Sat" in every language.
+  promise_date?: string | null;
+  promise_date_display?: string | null;
   undo: UndoAction;
   // Feature 04: set only when another customer of the shop shares a word of this name.
   customer_area?: string | null;

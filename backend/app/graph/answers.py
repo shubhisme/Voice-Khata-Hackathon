@@ -16,15 +16,19 @@ Accepted answers, by question:
   "haan" picks it and "nahi" means nobody listed (the graph then offers a new customer);
 * new_customer / duplicate_customer: "haan" creates, "nahi" drops the turn;
 * customer_number: a phone number, or "bina number" / "baad mein" to create without one;
+* date: a date phrase code can resolve ("kal", "agle somvar", "उद्या"), or "pata nahi" /
+  "skip" / "माहीत नाही" / "ખબર નથી" to save the entry with no date;
 * any question: "nahi" / "cancel" / "rehne do" alone cancels the pending turn.
 """
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Final
 
 from app.mock import rules
 from app.nodes.clarify import Answer, Option, Pending
+from app.services.dates import resolve_promise, today_ist
 from app.services.numbers import ascii_digits, find_amount_runs, match_key, tokenize
 from app.services.resolve import word_keys
 
@@ -210,11 +214,40 @@ def _number_answer(text: str, words: list[str]) -> Answer | None:
     return None
 
 
+SKIP_DATE: Final = frozenset(
+    tuple(match_key(w) for w in phrase.split())
+    for phrase in (
+        "pata nahi", "pata nahin", "pta nahi", "skip", "पता नहीं", "माहीत नाही", "माहित नाही",
+        "ખબર નથી", "khabar nahi", "maloom nahi", "maahit nahi", "pata nahi hai",
+    )
+)  # fmt: skip
+
+
+def _date_answer(pending: Pending, text: str, words: list[str]) -> Answer | None:
+    """ "pata nahi" skips; a phrase code can read ("kal", "agle somvar") answers. A message
+    with an amount or an udhaar/payment word is a new entry, never a date."""
+    if tuple(words) in SKIP_DATE:
+        return Answer(type="skip")
+    if is_cancel(text):
+        return Answer(type="cancel")
+    tokens = tokenize(text)
+    if find_amount_runs(tokens) or {*words} & (rules.UDHAAR_WORDS | rules.STRONG_PAYMENT):
+        return None
+    if rules.find_anchors(text, tokens, []):
+        return None  # names a customer: a new entry
+    asked = datetime.fromisoformat(pending["asked_at"])
+    if resolve_promise(text, today=today_ist(asked)).kind == "resolved":
+        return Answer(type="date", phrase=text)
+    return None
+
+
 def parse_answer(pending: Pending, text: str) -> Answer | None:
     words = _words(text)
     kind = pending["kind"]
     if len(words) > MAX_ANSWER_WORDS:
         return None
+    if kind == "date":
+        return _date_answer(pending, text, words)
     if kind in ("new_customer", "duplicate_customer"):
         if _all_in(words, rules.YES) and not find_amount_runs(tokenize(text)):
             return Answer(type="yes")

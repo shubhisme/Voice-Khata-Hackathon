@@ -8,6 +8,7 @@ are feature 13.
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any, Final
 
 from langgraph.runtime import Runtime
@@ -23,6 +24,7 @@ from app.graph.state import (
 )
 from app.graph.turn import CustomerCreatedCard, EntryReversedCard, EntrySavedCard, UndoAction
 from app.models import Language
+from app.services.dates import format_promise_date
 from app.services.numbers import format_inr
 
 INTENT_LABELS: Final = {
@@ -61,6 +63,15 @@ def balance_sentence(language: Language, balance_paise: int) -> str:
     return messages.message(messages.BALANCE_CLEAR, language)
 
 
+def _promise_text(language: Language, fact: SavedFact) -> str:
+    phrase = fact["promise_phrase"] or ""
+    iso = fact.get("promise_date")
+    if iso:
+        day = format_promise_date(date.fromisoformat(iso))
+        return messages.message(messages.PROMISE_NOTED, language, phrase=phrase, date=day)
+    return messages.message(messages.PROMISE_NO_DATE, language, phrase=phrase)
+
+
 def _saved_text(language: Language, saved: list[SavedFact]) -> str:
     lines: list[str] = []
     last_index = {fact["customer_id"]: n for n, fact in enumerate(saved)}
@@ -69,13 +80,16 @@ def _saved_text(language: Language, saved: list[SavedFact]) -> str:
         name = display(fact["customer_name"], fact.get("customer_area"))
         line = messages.message(code, language, name=name, amount=format_inr(fact["amount_paise"]))
         if fact["promise_phrase"]:
-            line += " " + messages.message(
-                messages.PROMISE_NOTED, language, phrase=fact["promise_phrase"]
-            )
+            line += " " + _promise_text(language, fact)
         if last_index[fact["customer_id"]] == n:  # the balance once, after their last entry
             line += " " + balance_sentence(language, fact["balance_paise"])
         lines.append(line)
     return "\n".join(lines)
+
+
+def _promise_date(fact: SavedFact) -> date | None:
+    iso = fact.get("promise_date")
+    return date.fromisoformat(iso) if iso else None
 
 
 def _saved_cards(saved: list[SavedFact]) -> list[dict[str, Any]]:
@@ -90,6 +104,10 @@ def _saved_cards(saved: list[SavedFact]) -> list[dict[str, Any]]:
                 "balance_paise": fact["balance_paise"],
                 "items": fact["items"],
                 "promise_phrase": fact["promise_phrase"],
+                "promise_date": fact.get("promise_date"),
+                "promise_date_display": (
+                    format_promise_date(day) if (day := _promise_date(fact)) else None
+                ),
                 "undo": UndoAction(path=f"/api/entries/{fact['entry_id']}/reverse"),
                 "customer_area": fact.get("customer_area"),
             }

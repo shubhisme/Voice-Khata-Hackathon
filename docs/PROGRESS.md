@@ -1,6 +1,6 @@
 # Voice Khata — team progress and blockers
 
-**As of 2026-11-29.** Seven of the 13 steps are merged once this PR is, and all seven are `partial`: 12 (Docker and mock mode), 01 (auth and multi-tenancy, PR #1), 06 (ledger core, PR #4, built ahead of its turn), 11 (seed data, PR #5), 02 (input and STT, PR #6), 03 (intent and extraction, PR #7) and 04 (customer resolution, this PR). **Next is step 7, feature 05 (date resolution).**
+**As of 2026-11-29.** Eight of the 13 steps are merged once this PR is, and all eight are `partial`: 12 (Docker and mock mode), 01 (auth and multi-tenancy, PR #1), 06 (ledger core, PR #4, built ahead of its turn), 11 (seed data, PR #5), 02 (input and STT, PR #6), 03 (intent and extraction, PR #7), 04 (customer resolution, PR #9) and 05 (date resolution, this PR). **Next is feature 07 (queries and summary).**
 
 We build **one step at a time, in the `SPEC.md` §9 order**, with no parallel tracks. `SPEC.md` §10 is the authoritative status table, and the deck quotes only that one. This file is the plan: where we are, what blocks what, and what is stuck right now. If the two ever disagree, `SPEC.md` wins and this file gets fixed.
 
@@ -12,9 +12,9 @@ We build **one step at a time, in the `SPEC.md` §9 order**, with no parallel tr
 | 2 | 01 Auth and multi-tenancy | partial | #1 | | entries isolation (06), reminders isolation (09), webhook tenant matching (08) |
 | 3 | 11 Seed data | partial | #5 | | verified/disputed (08), reminder rows (09), score check (10) |
 | 4 | 02 Input and STT | partial | #6 | | the graph entry point (03) |
-| 5 | 03 Intent and extraction | partial | #7 | | dates (05), credit check (10), notify (08), queries (07) |
+| 5 | 03 Intent and extraction | partial | #7 | | credit check (10), notify (08), queries (07) |
 | 6 | 04 Customer resolution | partial (all acceptance criteria pass in mock mode; compose not run) | #9 (supersedes #8) | | none |
-| 7 | 05 Date resolution | not started | | | none |
+| 7 | 05 Date resolution | partial (festivals and N-tarikh not built; compose not run) | `feat/05-date-resolution` | | none |
 | 8 | 06 Ledger, payments, undo | partial | #4 (core; built ahead of its §9 turn, before 02–05) | | correction WhatsApp message (08) |
 | 9 | 07 Queries and summary | not started | | | reliability badge (10) |
 | 10 | 08 WhatsApp confirmation | not started | | | none |
@@ -32,7 +32,6 @@ flowchart LR
 
     S08 -. "adds verified / disputed" .-> S11
     S09 -. "adds overdue reminder" .-> S11
-    S05 -. "dates node" .-> S03
     S10 -. "reliability badge" .-> S07
 ```
 
