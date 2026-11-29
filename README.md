@@ -409,6 +409,19 @@ confirmation in the simulated phone and that replying "OK" verifies the entry, a
 down. It reports `PARTIAL` until reminders (09) are covered. It has not been run yet (no
 Docker on the dev machine).
 
+## Security
+
+⚠️ **Dev-Only Credentials** - The Docker Compose files contain intentionally simple credentials (`voicekhata`/`voicekhata`) for **local development only**. These are safe because:
+
+- Database port not published in main compose (internal network only)
+- In dev compose, port is localhost-only
+- All credentials use environment variables (overridable via `.env`)
+- Clearly marked with warnings throughout the codebase
+
+**For Production**: Never use these defaults! Set strong random credentials via environment variables or secrets management. See `SECURITY.md` for guidance.
+
+**GitGuardian Alerts**: If you see security scanner alerts, these are false positives. The credentials are documented dev-only patterns. See `docs/HANDLING-GITGUARDIAN-ALERTS.md` for how to mark them as known/accepted risks.
+
 ## Repo layout
 
 ```

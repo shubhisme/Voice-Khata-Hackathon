@@ -1,0 +1,8 @@
+# GitGuardian ignore file
+# These files contain only dev-only credentials that are documented as insecure
+# and are safe for local development. See SECURITY.md.
+
+docker-compose.yml
+docker-compose.dev.yml
+.env.example
+.env.dev.example
