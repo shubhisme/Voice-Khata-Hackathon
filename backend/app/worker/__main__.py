@@ -12,7 +12,7 @@ def main() -> int:
     settings = get_settings()
     configure_logging(settings)
     log_startup_banner("worker", settings, detect_modes(settings))
-    register_jobs()
+    register_jobs(REGISTRY)
     runner = WorkerRunner(REGISTRY, heartbeat_seconds=settings.worker_heartbeat_seconds)
     install_signal_handlers(runner)
     runner.run()

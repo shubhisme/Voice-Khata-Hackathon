@@ -17,6 +17,7 @@ export function HeaderNav() {
   return (
     <nav className="nav">
       {shop && <Link href="/customers">Customers</Link>}
+      {shop && <Link href="/phone">Phone</Link>}
       {shop && <Link href="/profile">Profile</Link>}
       <Link href="/status">Status</Link>
       {shop ? (

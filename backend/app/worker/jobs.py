@@ -1,6 +1,11 @@
-"""Worker jobs for reminders and other background tasks.
+"""Worker jobs. ``register_jobs`` is called by ``python -m app.worker`` (not on import, so
+``REGISTRY`` stays empty for tests until a process asks for the jobs).
 
-Jobs are registered in the global REGISTRY and run on a schedule with idempotency guarantees.
+* ``whatsapp_retry`` (feature 08): every 15 s, retry outbox rows that are ``queued`` or
+  ``failed`` and untouched for 30 s; after 3 attempts they become ``undeliverable``
+  (``app.services.whatsapp.retry_due``). Idempotent across restarts: all state is in the table.
+* ``send_queued_reminders`` (feature 09): every 5 minutes. Still a stub that sends nothing: it
+  does not use the 08 outbox yet (``whatsapp.queue_message(kind="reminder")`` is the hook).
 """
 
 from __future__ import annotations
@@ -14,6 +19,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.config import get_settings
 from app.models import Shop
+from app.services import whatsapp
 from app.services.reminders import (
     QUIET_HOURS_END,
     QUIET_HOURS_START,
@@ -22,12 +28,18 @@ from app.services.reminders import (
     queue_reminder,
 )
 from app.tenancy import unscoped_session
-from app.worker.registry import Job, REGISTRY
+from app.worker.registry import REGISTRY, Job, JobRegistry
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
 logger = logging.getLogger("voicekhata.worker.jobs")
+
+WHATSAPP_RETRY_INTERVAL_SECONDS = 15.0
+
+
+def _whatsapp_retry() -> None:
+    whatsapp.retry_due()
 
 
 def send_queued_reminders() -> None:
@@ -75,14 +87,15 @@ def send_queued_reminders() -> None:
         engine.dispose()
 
 
-def register_jobs() -> None:
+def register_jobs(registry: JobRegistry = REGISTRY) -> None:
     """Register all worker jobs. Called at worker startup."""
+    registry.register(Job("whatsapp_retry", WHATSAPP_RETRY_INTERVAL_SECONDS, _whatsapp_retry))
     # Reminder job runs every 5 minutes (300 seconds).
-    REGISTRY.register(
+    registry.register(
         Job(
             name="send_queued_reminders",
             interval_seconds=300,
             func=send_queued_reminders,
         )
     )
-    logger.info("registered %d job(s)", len(REGISTRY.jobs()))
+    logger.info("registered %d job(s)", len(registry.jobs()))

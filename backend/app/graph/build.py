@@ -15,8 +15,9 @@
       ├─ add_customer ───> extract_customer ─┬─> clarify_add_customer (pause: bad number,
       │                                      │     or the name is already a customer)
       │                                      └─> create_customer
-      ├─ undo_last ──────> handle_undo
-      ├─ correct_last ───> handle_correct (may pause for the amount)
+      ├─ undo_last ──────> handle_undo ─┐   (an undo or correction that wrote goes through
+      ├─ correct_last ───> handle_correct ┴─> notify_customer for the correction message;
+      │                    (may pause for the amount)   otherwise straight to compose_reply)
       ├─ query_balance ──> extract_query -> resolve_customer ─┬─> clarify_customer (pause,
       │                                                       │     "which one?"), loops back
       │                                                       └─> answer_balance (an unknown
@@ -28,8 +29,8 @@
 
 Any outcome that stops a turn early (not found, no customer, cancelled, AI unavailable,
 save failed) goes straight to compose_reply. resolve_dates (05) sets promise dates in code
-and loops through clarify_date for a phrase it cannot read. Stubs: credit_check (10),
-notify_customer (08).
+and loops through clarify_date for a phrase it cannot read. notify_customer (08) queues the
+customer's WhatsApp confirmation or correction (sent after the commit). Stub: credit_check (10).
 """
 
 from __future__ import annotations
@@ -160,6 +161,12 @@ def route_after_persist(state: TurnState) -> Literal["notify_customer", "compose
     return "notify_customer" if state.get("outcome") == "saved" else "compose_reply"
 
 
+def route_after_reversal(state: TurnState) -> Literal["notify_customer", "compose_reply"]:
+    """Feature 08: an undo or correction that wrote may owe the customer a correction."""
+    wrote = state.get("outcome") in ("undone", "corrected")
+    return "notify_customer" if wrote else "compose_reply"
+
+
 def build_graph() -> StateGraph[TurnState, TurnContext, Any, Any]:
     graph: StateGraph[TurnState, TurnContext, Any, Any] = StateGraph(
         TurnState, context_schema=TurnContext
@@ -201,8 +208,8 @@ def build_graph() -> StateGraph[TurnState, TurnContext, Any, Any]:
     graph.add_edge("credit_check", "persist")
     graph.add_conditional_edges("persist", route_after_persist)
     graph.add_edge("notify_customer", "compose_reply")
-    graph.add_edge("handle_undo", "compose_reply")
-    graph.add_edge("handle_correct", "compose_reply")
+    graph.add_conditional_edges("handle_undo", route_after_reversal)
+    graph.add_conditional_edges("handle_correct", route_after_reversal)
     graph.add_conditional_edges("extract_query", route_query)
     graph.add_edge("answer_balance", "compose_reply")
     graph.add_edge("answer_list", "compose_reply")

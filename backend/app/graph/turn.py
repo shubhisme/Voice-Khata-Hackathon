@@ -98,6 +98,8 @@ class BalanceEntryLine(BaseModel):
     day_display: str  # "28 Nov, Sat"
     reversed: bool = False  # a later reversal cancelled it
     items: list[dict[str, Any]] = Field(default_factory=list)
+    # Feature 08: the customer's WhatsApp answer (green tick / red flag). None: no answer yet.
+    confirmation: Literal["verified", "disputed"] | None = None
 
 
 class BalanceCard(TurnCard):
@@ -118,6 +120,9 @@ class BalanceCard(TurnCard):
     last_entries: list[BalanceEntryLine] = Field(default_factory=list)
     # Feature 10 fills this (the reliability badge). None until then; the web hides it.
     reliability: dict[str, Any] | None = None
+    # Feature 08: the reason when the customer's latest WhatsApp message could not be
+    # delivered ("no_number", "63016 outside_24h_window", ...). None when it was fine.
+    whatsapp_undeliverable_reason: str | None = None
 
 
 class ListRow(BaseModel):

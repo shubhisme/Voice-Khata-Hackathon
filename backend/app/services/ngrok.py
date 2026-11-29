@@ -47,3 +47,19 @@ async def fetch_ngrok_public_url(
         except (httpx.HTTPError, ValueError) as exc:
             logger.debug("ngrok API attempt %d failed: %s", attempt, type(exc).__name__)
     return None
+
+
+def fetch_ngrok_public_url_sync(
+    api_url: str, *, transport: httpx.BaseTransport | None = None
+) -> str | None:
+    """The same lookup for sync code (the WhatsApp outbox picks its StatusCallback URL)."""
+    endpoint = api_url.rstrip("/") + "/api/tunnels"
+    for attempt in range(1, NGROK_ATTEMPTS + 1):
+        try:
+            with httpx.Client(timeout=NGROK_TIMEOUT, transport=transport) as client:
+                response = client.get(endpoint)
+                response.raise_for_status()
+                return pick_public_url(response.json())
+        except (httpx.HTTPError, ValueError) as exc:
+            logger.debug("ngrok API attempt %d failed: %s", attempt, type(exc).__name__)
+    return None

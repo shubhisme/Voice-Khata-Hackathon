@@ -229,6 +229,8 @@ class EntryOut(BaseModel):
     turn_id: uuid.UUID | None
     seq_in_turn: int
     created_at: datetime
+    # Feature 08: the customer's WhatsApp answer, from the latest confirmation event.
+    confirmation: Literal["verified", "disputed"] | None = None
 
 
 class AllocationOut(BaseModel):

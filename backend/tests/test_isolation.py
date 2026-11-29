@@ -1,9 +1,10 @@
 """Cross-tenant isolation over HTTP: shop A's session vs shop B's data.
 
-A parametrized harness. Features 06 (entries), 04 (customer aliases) and 09 (reminders)
-extend it by appending an ``IsolationCase`` to ``CASES``; every test below then runs for the
-new resource too. A nested resource puts ``{customer_id}`` in its ``collection_path``, filled
-from what ``prepare`` returns. Entry- and alias-specific checks follow the harness.
+A parametrized harness. Features 06 (entries), 04 (customer aliases), 08 (the simulated
+phone's messages) and 09 (reminders) extend it by appending an ``IsolationCase`` to
+``CASES``; every test below then runs for the new resource too. A nested resource puts
+``{customer_id}`` in its ``collection_path``, filled from what ``prepare`` returns. Entry-
+and alias-specific checks follow the harness.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from helpers import signup
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.models import Base, Customer, CustomerAlias, Entry
+from app.models import Base, Customer, CustomerAlias, Entry, InboundMessage
 from app.tenancy import unscoped_session
 
 
@@ -40,6 +41,12 @@ class IsolationCase:
     patch_body: dict[str, Any] | None
     # Extra body fields that need the creating shop's own data (e.g. its customer id).
     prepare: Callable[[TestClient], dict[str, Any]] | None = None
+    # Feature 08: where POST creates, relative to the collection ("/reply" for the phone).
+    create_suffix: str = ""
+    # Feature 08: a collection answered as an object holds its rows under this key.
+    list_key: str | None = None
+    # Feature 08: phone messages have no GET-by-id route.
+    has_item_route: bool = True
 
     def collection_for(self, prepared: dict[str, Any]) -> str:
         return self.collection_path.format(**prepared)
@@ -77,6 +84,17 @@ CASES: list[IsolationCase] = [
         patch_body=None,  # aliases are replaced or deleted, never patched
         prepare=lambda client: {"customer_id": _new_customer(client, "Rakesh Sharma")},
     ),
+    IsolationCase(
+        name="phone_messages",
+        model=InboundMessage,
+        collection_path="/api/phone/{customer_id}",
+        create_body=lambda: {"body": "OK"},
+        patch_body=None,  # messages are never patched through the API
+        prepare=lambda client: {"customer_id": _new_customer(client, "Anil Verma")},
+        create_suffix="/reply",
+        list_key="messages",
+        has_item_route=False,
+    ),
     # Feature 09 adds reminders.
 ]
 
@@ -85,13 +103,15 @@ def item_path(row: dict[str, Any]) -> str:
     return f"{row['_collection']}/{row['id']}"
 
 
-def _listed_ids(client: TestClient, path: str) -> set[str]:
+def _listed_ids(client: TestClient, path: str, list_key: str | None = None) -> set[str]:
     """Ids the client can list at ``path``; none when the collection itself is not theirs."""
     response = client.get(path)
     if response.status_code == 404:
         return set()
     assert response.status_code == 200, response.text
-    return {row["id"] for row in response.json()}
+    body = response.json()
+    rows = body[list_key] if list_key else body
+    return {row["id"] for row in rows}
 
 
 @dataclass
@@ -113,7 +133,9 @@ def shops(api: Callable[[], TestClient]) -> TwoShops:
 def _create(client: TestClient, case: IsolationCase, **extra: Any) -> dict[str, Any]:
     prepared = case.prepare(client) if case.prepare else {}
     collection = case.collection_for(prepared)
-    response = client.post(collection, json={**case.create_body(), **prepared, **extra})
+    response = client.post(
+        collection + case.create_suffix, json={**case.create_body(), **prepared, **extra}
+    )
     assert response.status_code == 201, response.text
     data: dict[str, Any] = response.json()
     # Resources whose create response wraps the row (entries) expose it as "entry".
@@ -138,13 +160,14 @@ ids = [case.name for case in CASES]
 def test_a_cannot_list_bs_rows(shops: TwoShops, case: IsolationCase) -> None:
     mine = _create(shops.a, case)
     theirs = _create(shops.b, case)
-    assert mine["id"] in _listed_ids(shops.a, mine["_collection"])
+    key = case.list_key
+    assert mine["id"] in _listed_ids(shops.a, mine["_collection"], key)
     # Neither A's own collection nor B's (same path, or B's customer) shows B's row to A.
-    assert theirs["id"] not in _listed_ids(shops.a, mine["_collection"])
-    assert theirs["id"] not in _listed_ids(shops.a, theirs["_collection"])
+    assert theirs["id"] not in _listed_ids(shops.a, mine["_collection"], key)
+    assert theirs["id"] not in _listed_ids(shops.a, theirs["_collection"], key)
 
 
-@pytest.mark.parametrize("case", CASES, ids=ids)
+@pytest.mark.parametrize("case", [c for c in CASES if c.has_item_route], ids=lambda c: c.name)
 def test_a_gets_404_for_bs_row(shops: TwoShops, case: IsolationCase) -> None:
     theirs = _create(shops.b, case)
     response = shops.a.get(item_path(theirs))
@@ -174,7 +197,7 @@ def test_create_with_bs_shop_id_lands_in_a(
     created = _create(shops.a, case, shop_id=shops.b_id)
     stored = _snapshot(db_factory, case, created["id"])
     assert str(stored["shop_id"]) == shops.a_id
-    assert created["id"] not in _listed_ids(shops.b, created["_collection"])
+    assert created["id"] not in _listed_ids(shops.b, created["_collection"], case.list_key)
 
 
 @pytest.mark.parametrize("case", [c for c in CASES if c.patch_body], ids=lambda c: c.name)
@@ -328,3 +351,38 @@ def test_the_same_alias_key_in_two_shops_stays_apart(shops: TwoShops) -> None:
         assert [(r["id"], [a["alias_display"] for a in r["aliases"]]) for r in rows] == [
             (customer, ["Sharma ji"])
         ]
+
+
+# --------------------------------------------------------- feature 08: phone and alerts
+
+
+def test_a_cannot_reply_as_bs_customer_or_read_bs_thread(
+    shops: TwoShops, db_factory: sessionmaker[Session]
+) -> None:
+    b_customer = _new_customer(shops.b, "Mohan Gupta")
+    created = shops.b.post(
+        "/api/entries",
+        json={"customer_id": b_customer, "kind": "udhaar", "amount_paise": 30000},
+    )
+    assert created.status_code == 201
+    assert shops.a.get(f"/api/phone/{b_customer}").status_code == 404
+    response = shops.a.post(f"/api/phone/{b_customer}/reply", json={"body": "Galat hai"})
+    assert response.status_code == 404
+    with unscoped_session(db_factory) as db:
+        assert list(db.scalars(select(InboundMessage))) == []
+    # B's confirmation is untouched: still pending, not disputed.
+    entry = shops.b.get(f"/api/entries/{created.json()['entry']['id']}").json()
+    assert entry["confirmation"] is None
+
+
+def test_alerts_never_show_another_shops_disputes(shops: TwoShops) -> None:
+    b_customer = _new_customer(shops.b, "Mohan Gupta")
+    shops.b.post(
+        "/api/entries",
+        json={"customer_id": b_customer, "kind": "udhaar", "amount_paise": 30000},
+    )
+    reply = shops.b.post(f"/api/phone/{b_customer}/reply", json={"body": "Galat hai"})
+    assert reply.status_code == 201
+    assert reply.json()["label"] == "dispute"
+    assert len(shops.b.get("/api/alerts").json()) == 1
+    assert shops.a.get("/api/alerts").json() == []

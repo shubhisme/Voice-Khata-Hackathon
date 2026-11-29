@@ -30,6 +30,9 @@ export interface ApiStatus {
     url: string;
     webhook_ready: boolean;
     note: string;
+    // Feature 08: the delivery-status callback URL.
+    status_path: string;
+    status_url: string;
   };
 }
 

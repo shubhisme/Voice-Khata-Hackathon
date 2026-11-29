@@ -109,6 +109,20 @@ SUMMARY_NET_DOWN: Final = "summary_net_down"
 SUMMARY_NET_ZERO: Final = "summary_net_zero"
 SUMMARY_TOTALS: Final = "summary_totals"
 SUMMARY_CREDIT: Final = "summary_credit"
+# WhatsApp messages to customers (feature 08). Sent in the customer's language (their own,
+# else the shop's). Amounts and balances arrive formatted (numbers.format_inr) and come from
+# settle(); dates are "28 Nov, Sat" (dates.format_promise_date). Feature 13 adds LLM phrasing.
+WA_CONFIRM_UDHAAR: Final = "wa_confirm_udhaar"
+WA_CONFIRM_PAYMENT: Final = "wa_confirm_payment"
+WA_BALANCE_DUE: Final = "wa_balance_due"
+WA_BALANCE_ADVANCE: Final = "wa_balance_advance"
+WA_BALANCE_CLEAR: Final = "wa_balance_clear"
+WA_REPLY_HINT: Final = "wa_reply_hint"
+WA_CORRECTION_UNDONE: Final = "wa_correction_undone"
+WA_CORRECTION_REPLACED: Final = "wa_correction_replaced"
+WA_BALANCE_REPLY: Final = "wa_balance_reply"
+WA_DISPUTE_ACK: Final = "wa_dispute_ack"
+WA_DEFAULT_REPLY: Final = "wa_default_reply"
 
 CATALOGUE: Final[dict[str, dict[Language, str]]] = {
     STUB_REPLY: {
@@ -708,6 +722,120 @@ CATALOGUE: Final[dict[str, dict[Language, str]]] = {
         Language.HINDI: "एडवांस जमा {credit}।",
         Language.MARATHI: "आगाऊ जमा {credit}.",
         Language.GUJARATI: "એડવાન્સ જમા {credit}.",
+    },
+    WA_CONFIRM_UDHAAR: {
+        Language.HINGLISH: (
+            "Namaste {name} ji, {date} ko aapke {amount} udhaar {shop} mein darj hue. {balance}"
+        ),
+        Language.HINDI: (
+            "नमस्ते {name} जी, {date} को आपके {amount} उधार"
+            " {shop} में दर्ज हुए। {balance}"
+        ),
+        Language.MARATHI: (
+            "नमस्कार {name}, {date} रोजी तुमचे {amount} उधार {shop} मध्ये नोंदवले. {balance}"
+        ),
+        Language.GUJARATI: (
+            "નમસ્તે {name} જી, {date} ના રોજ તમારા {amount} ઉધાર {shop} માં નોંધાયા. {balance}"
+        ),
+    },
+    WA_CONFIRM_PAYMENT: {
+        Language.HINGLISH: (
+            "Namaste {name} ji, {date} ko aapke {amount} {shop} mein jama hue. {balance}"
+        ),
+        Language.HINDI: "नमस्ते {name} जी, {date} को आपके {amount} {shop} में जमा हुए। {balance}",
+        Language.MARATHI: (
+            "नमस्कार {name}, {date} रोजी तुमचे {amount}"
+            " {shop} मध्ये जमा झाले. {balance}"
+        ),
+        Language.GUJARATI: (
+            "નમસ્તે {name} જી, {date} ના રોજ તમારા {amount} {shop} માં જમા થયા. {balance}"
+        ),
+    },
+    WA_BALANCE_DUE: {
+        Language.HINGLISH: "Kul baaki: {balance}.",
+        Language.HINDI: "कुल बाकी: {balance}।",
+        Language.MARATHI: "एकूण बाकी: {balance}.",
+        Language.GUJARATI: "કુલ બાકી: {balance}.",
+    },
+    WA_BALANCE_ADVANCE: {
+        Language.HINGLISH: "Aapka advance jama: {balance}.",
+        Language.HINDI: "आपका एडवांस जमा: {balance}।",
+        Language.MARATHI: "तुमचे आगाऊ जमा: {balance}.",
+        Language.GUJARATI: "તમારું એડવાન્સ જમા: {balance}.",
+    },
+    WA_BALANCE_CLEAR: {
+        Language.HINGLISH: "Ab koi baaki nahi.",
+        Language.HINDI: "अब कोई बाकी नहीं।",
+        Language.MARATHI: "आता काहीही बाकी नाही.",
+        Language.GUJARATI: "હવે કંઈ બાકી નથી.",
+    },
+    WA_REPLY_HINT: {
+        Language.HINGLISH: "Sahi hai to OK bhejiye, galat ho to \"Galat hai\".",
+        Language.HINDI: "सही है तो ठीक भेजिए, गलत हो तो \"गलत है\"।",
+        Language.MARATHI: "बरोबर असेल तर बरोबर पाठवा, चुकीचे असेल तर \"चूक आहे\".",
+        Language.GUJARATI: "બરાબર હોય તો બરાબર મોકલો, ખોટું હોય તો \"ખોટું\".",
+    },
+    WA_CORRECTION_UNDONE: {
+        Language.HINGLISH: (
+            "Namaste {name} ji, {shop}: {date} ka {amount} {kind} radd kar diya gaya. {balance}"
+        ),
+        Language.HINDI: (
+            "नमस्ते {name} जी, {shop}: {date} का {amount}"
+            " {kind} रद्द कर दिया गया। {balance}"
+        ),
+        Language.MARATHI: "नमस्कार {name}, {shop}: {date} चे {amount} {kind} रद्द केले. {balance}",
+        Language.GUJARATI: (
+            "નમસ્તે {name} જી, {shop}: {date} ના {amount}"
+            " {kind} રદ કર્યા. {balance}"
+        ),
+    },
+    WA_CORRECTION_REPLACED: {
+        Language.HINGLISH: (
+            "Namaste {name} ji, {shop}: {date} ka {amount} {kind} galat likha gaya tha,"
+            " sahi rakam {new} hai. {balance}"
+        ),
+        Language.HINDI: (
+            "नमस्ते {name} जी, {shop}: {date} का {amount} {kind} गलत लिखा गया था,"
+            " सही रकम {new} है। {balance}"
+        ),
+        Language.MARATHI: (
+            "नमस्कार {name}, {shop}: {date} चे {amount} {kind} चुकीचे लिहिले होते,"
+            " बरोबर रक्कम {new} आहे. {balance}"
+        ),
+        Language.GUJARATI: (
+            "નમસ્તે {name} જી, {shop}: {date} ના {amount} {kind} ખોટા લખાયા હતા,"
+            " સાચી રકમ {new} છે. {balance}"
+        ),
+    },
+    WA_BALANCE_REPLY: {
+        Language.HINGLISH: "Namaste {name} ji, {shop} ka hisaab: {balance}",
+        Language.HINDI: "नमस्ते {name} जी, {shop} का हिसाब: {balance}",
+        Language.MARATHI: "नमस्कार {name}, {shop} चा हिशेब: {balance}",
+        Language.GUJARATI: "નમસ્તે {name} જી, {shop} નો હિસાબ: {balance}",
+    },
+    WA_DISPUTE_ACK: {
+        Language.HINGLISH: "Dukaandaar ko bata diya gaya hai.",
+        Language.HINDI: "दुकानदार को बता दिया गया है।",
+        Language.MARATHI: "दुकानदारांना कळवले आहे.",
+        Language.GUJARATI: "દુકાનદારને જણાવી દીધું છે.",
+    },
+    WA_DEFAULT_REPLY: {
+        Language.HINGLISH: (
+            "Namaste {name} ji. Yahan aap OK, \"Galat hai\" ya \"Mera kitna baaki hai\""
+            " bhej sakte hain. Baaki baat ke liye {shop} se seedhe baat karein."
+        ),
+        Language.HINDI: (
+            "नमस्ते {name} जी। यहाँ आप ठीक, \"गलत है\" या \"मेरा कितना बाकी है\" भेज सकते हैं।"
+            " बाकी बात के लिए {shop} से सीधे बात करें।"
+        ),
+        Language.MARATHI: (
+            "नमस्कार {name}. इथे तुम्ही बरोबर, \"चूक आहे\" किंवा \"माझे किती बाकी\" पाठवू शकता."
+            " इतर गोष्टींसाठी {shop} शी थेट बोला."
+        ),
+        Language.GUJARATI: (
+            "નમસ્તે {name} જી. અહીં તમે બરાબર, \"ખોટું\" અથવા \"મારું કેટલું બાકી\" મોકલી શકો છો."
+            " બાકી વાત માટે {shop} સાથે સીધી વાત કરો."
+        ),
     },
 }
 

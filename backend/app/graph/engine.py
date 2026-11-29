@@ -17,6 +17,11 @@ turn wrote something (saved, undone, corrected, customer created) and rolls back
 including on any error. A turn therefore saves all of its entries (and any customers and
 aliases it created) or none. The query outcomes (feature 07: balance, customer_list,
 summary) are not in ``WRITES``: a question is always rolled back, never committed.
+
+WhatsApp (feature 08): ``notify_customer`` queues the customer's messages in the turn's
+transaction (the outbox). Only after a successful commit, and after the shop's lock is
+released, ``run`` sends them with ``whatsapp.dispatch_queued``, which never raises. A turn
+that did not commit sends nothing.
 """
 
 from __future__ import annotations
@@ -44,6 +49,7 @@ from app.graph.state import RosterEntry, TurnContext, TurnState
 from app.graph.turn import TurnReply, TurnSource, TurnStatus
 from app.models import Customer, Entry, Language, Shop, utcnow
 from app.nodes.clarify import Pending
+from app.services import whatsapp
 from app.services.llm import StructuredLlm, llm_from_settings
 
 logger = logging.getLogger("voicekhata.turn")
@@ -96,6 +102,7 @@ class TurnEngine:
         self._llm = llm
         self._locks: dict[uuid.UUID, threading.Lock] = {}
         self._locks_guard = threading.Lock()
+        self._local = threading.local()  # .committed: did this thread's turn commit?
 
     # ------------------------------------------------------------------------ helpers
 
@@ -131,8 +138,13 @@ class TurnEngine:
     # ---------------------------------------------------------------------------- run
 
     def run(self, db: Session, shop: Shop, text: str, *, source: TurnSource) -> TurnReply:
+        self._local.committed = False
         with self._lock(shop.id):
-            return self._run(db, shop, text, source)
+            reply = self._run(db, shop, text, source)
+        if self._local.committed:
+            # After the commit and outside the lock: a slow send never blocks the shop.
+            whatsapp.dispatch_queued(db)
+        return reply
 
     def _run(self, db: Session, shop: Shop, text: str, source: TurnSource) -> TurnReply:
         context = TurnContext(db=db, shop=shop, llm=self._llm_for_run(), now=self.clock)
@@ -217,6 +229,7 @@ class TurnEngine:
                 db.rollback()
                 logger.warning("turn commit failed, rolled back: %s", type(exc).__name__)
                 return self._reply(turn_id, text, source, language, "error", messages.SAVE_FAILED)
+            self._local.committed = True
         else:
             db.rollback()
         status: TurnStatus = "error" if outcome in ERROR_OUTCOMES else "ok"

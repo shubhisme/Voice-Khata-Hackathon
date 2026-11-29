@@ -1,4 +1,5 @@
-"""Job registry for the worker. Empty for now; feature 09 registers reminder jobs here."""
+"""Job registry for the worker. ``app.worker.jobs.register_jobs`` fills it at worker start
+(feature 08: WhatsApp retries; feature 09 adds reminders)."""
 
 from __future__ import annotations
 

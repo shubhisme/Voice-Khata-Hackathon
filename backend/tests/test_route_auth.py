@@ -58,6 +58,9 @@ def test_route_table_is_not_empty_and_allowlist_is_exact() -> None:
         ("POST", "/api/auth/signup"),
         ("POST", "/api/auth/login"),
         ("GET", "/api/pay/{shop_id}/{customer_id}/{amount_paise}/{signature}"),
+        # Feature 08: no cookie by nature; signature-validated (403 otherwise).
+        ("POST", "/webhooks/twilio/whatsapp"),
+        ("POST", "/webhooks/twilio/status"),
     }
     assert expected == PUBLIC_ROUTES
 

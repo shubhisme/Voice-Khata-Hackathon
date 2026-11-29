@@ -65,6 +65,8 @@ export interface BalanceEntryLine {
   day_display: string; // "28 Nov, Sat"
   reversed: boolean;
   items: LineItem[];
+  // Feature 08: the customer's WhatsApp answer. Missing or null: no answer yet.
+  confirmation?: "verified" | "disputed" | null;
 }
 
 /** Feature 07: one customer's balance. Every number comes from settle() on the backend. */
@@ -84,6 +86,8 @@ export interface BalanceCard {
   last_entries: BalanceEntryLine[];
   // Feature 10 fills this. Null until then, and the badge stays hidden.
   reliability: Record<string, unknown> | null;
+  // Feature 08: why the customer's latest WhatsApp message did not arrive, else null.
+  whatsapp_undeliverable_reason?: string | null;
 }
 
 export type ListKind = "top_owed" | "overdue" | "recent_paid";
@@ -196,8 +200,13 @@ function isEntryLine(value: unknown): value is BalanceEntryLine {
     isInt(value.effect_paise) &&
     typeof value.day_display === "string" &&
     typeof value.reversed === "boolean" &&
-    Array.isArray(value.items)
+    Array.isArray(value.items) &&
+    isOptionalConfirmation(value.confirmation)
   );
+}
+
+function isOptionalConfirmation(value: unknown): boolean {
+  return value === undefined || value === null || value === "verified" || value === "disputed";
 }
 
 function isListRow(value: unknown): value is ListRow {
@@ -226,7 +235,8 @@ function isBalance(card: TurnCard): card is TurnCard & BalanceCard {
     isOptionalText(card.next_promise_date_display) &&
     Array.isArray(card.last_entries) &&
     card.last_entries.every(isEntryLine) &&
-    (card.reliability === undefined || card.reliability === null || isRecord(card.reliability))
+    (card.reliability === undefined || card.reliability === null || isRecord(card.reliability)) &&
+    isOptionalText(card.whatsapp_undeliverable_reason)
   );
 }
 

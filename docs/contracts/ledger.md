@@ -71,7 +71,7 @@ After `undo_last`, `reverse_entry` or `correct_last`, check `result.reversed_ent
 - for a correction, the replacement in `created[1]`;
 - the customer's new balance in `result.settlement.balance_paise`.
 
-06 sends no messages.
+06 sends no messages. **Built in 08:** `app.services.notify.after_ledger_change(db, result)` does exactly this for the entries API, and the turn graph's `notify_customer` node uses the same functions. Messages are queued in the ledger call's transaction and sent after the commit (`docs/contracts/whatsapp.md`). Confirmation state lives in the append-only `entry_confirmations` table; `GET /api/entries` shows it as `confirmation`.
 
 ## HTTP (`/api`, scoped by the session, money in paise)
 

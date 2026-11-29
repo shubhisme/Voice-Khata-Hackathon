@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import auth, customers, entries, health, pay, shop, status, turn
+from app.api import auth, customers, entries, health, pay, phone, shop, status, turn, webhooks
 from app.api.csrf import require_json_for_writes
 from app.config import get_settings
 from app.graph.checkpointer import open_checkpointer
@@ -17,6 +17,8 @@ from app.modes import detect_modes
 
 # Routes reachable without a session cookie. Everything else must return 401 without one;
 # tests/test_route_auth.py walks app.routes to enforce this for every future route too.
+# The two Twilio webhooks (feature 08) have no cookie by nature: they answer 403 unless the
+# X-Twilio-Signature is valid (app.api.webhooks).
 PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
     {
         ("GET", "/healthz"),
@@ -24,6 +26,8 @@ PUBLIC_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/auth/signup"),
         ("POST", "/api/auth/login"),
         ("GET", "/api/pay/{shop_id}/{customer_id}/{amount_paise}/{signature}"),
+        ("POST", "/webhooks/twilio/whatsapp"),
+        ("POST", "/webhooks/twilio/status"),
     }
 )
 
@@ -64,6 +68,8 @@ def create_app() -> FastAPI:
     app.include_router(entries.router)
     app.include_router(turn.router)
     app.include_router(pay.router)
+    app.include_router(phone.router)
+    app.include_router(webhooks.router)
     return app
 
 

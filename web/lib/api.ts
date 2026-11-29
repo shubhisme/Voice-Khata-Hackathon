@@ -45,6 +45,17 @@ export interface CustomerSummary {
   aliases: AliasBrief[];
 }
 
+/** Part of the backend EntryOut (GET /api/entries). Feature 08 added `confirmation`. */
+export interface EntryRow {
+  id: string;
+  kind: "udhaar" | "payment" | "reversal";
+  amount_paise: number;
+  effect_paise: number;
+  reversed_by_entry_id: string | null;
+  created_at: string;
+  confirmation?: "verified" | "disputed" | null;
+}
+
 export interface AliasBrief {
   id: string;
   alias_display: string;

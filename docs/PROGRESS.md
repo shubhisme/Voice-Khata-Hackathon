@@ -1,6 +1,6 @@
 # Voice Khata — team progress and blockers
 
-**As of 2026-11-29.** Ten of the 13 steps are on `master`, with nine `partial` and one ready for integration: 12 (Docker and mock mode), 01 (auth and multi-tenancy, PR #1), 06 (ledger core, PR #4), 11 (seed data, PR #5), 02 (input and STT, PR #6), 03 (intent and extraction, PR #7), 04 (customer resolution, PR #9), 05 (date resolution, PR #10), 07 (queries and summary, merged to master), and 09 (reminders and UPI, ready for PR). **Next is feature 08 (WhatsApp confirmation).** Feature 09 is 85% complete with all core logic implemented; stub worker ready for 08 integration.
+**As of 2026-11-29.** Ten of the 13 steps are on `master`, all `partial`: 12 (Docker and mock mode), 01 (auth and multi-tenancy, PR #1), 06 (ledger core, PR #4, built ahead of its turn), 11 (seed data, PR #5), 02 (input and STT, PR #6), 03 (intent and extraction, PR #7), 04 (customer resolution, PR #9), 05 (date resolution, PR #10), 07 (queries and summary, pushed directly as `e41293c`) and 09 (reminders and UPI link, PRs #11 and #12, built before 08, out of the §9 order). Step 10, feature 08 (WhatsApp confirmation), is `partial` in PR #13. **Next after it is feature 10 (Reliability score and credit limit).**
 
 We build **one step at a time, in the `SPEC.md` §9 order**, with no parallel tracks. `SPEC.md` §10 is the authoritative status table, and the deck quotes only that one. This file is the plan: where we are, what blocks what, and what is stuck right now. If the two ever disagree, `SPEC.md` wins and this file gets fixed.
 
@@ -8,17 +8,17 @@ We build **one step at a time, in the `SPEC.md` §9 order**, with no parallel tr
 
 | Step | Feature | Status | PR | Owner | Needs a later step for |
 |---|---|---|---|---|---|
-| 1 | 12 Docker and mock mode | partial | direct to master (`f26d712`) | | full mock flow and `smoke.sh` (08) |
-| 2 | 01 Auth and multi-tenancy | partial | #1 | | entries isolation (06), reminders isolation (09), webhook tenant matching (08) |
-| 3 | 11 Seed data | partial | #5 | | verified/disputed (08), reminder rows (09), score check (10) |
+| 1 | 12 Docker and mock mode | partial | direct to master (`f26d712`) | | a `smoke.sh` run (B1) |
+| 2 | 01 Auth and multi-tenancy | partial | #1 | | entries isolation (06), reminders isolation (09) |
+| 3 | 11 Seed data | partial | #5 | | reminder rows (09), score check (10) |
 | 4 | 02 Input and STT | partial | #6 | | the graph entry point (03) |
-| 5 | 03 Intent and extraction | partial | #7 | | credit check (10), notify (08) |
+| 5 | 03 Intent and extraction | partial | #7 | | credit check (10) |
 | 6 | 04 Customer resolution | partial (all acceptance criteria pass in mock mode; compose not run) | #9 (supersedes #8) | | none |
 | 7 | 05 Date resolution | partial (festivals and N-tarikh not built; compose not run) | #10 | | none |
-| 8 | 06 Ledger, payments, undo | partial | #4 (core; built ahead of its §9 turn, before 02–05) | | correction WhatsApp message (08) |
-| 9 | 07 Queries and summary | partial (tests written, not run on the dev machine; compose not run) | pushed to `master` (no PR) | | reliability badge (10) |
-| 10 | **09 Reminders and UPI link** | **partial (85% complete)** | **ready for PR** | | Twilio integration (08) |
-| 11 | 08 WhatsApp confirmation | not started | | | none |
+| 8 | 06 Ledger, payments, undo | partial | #4 (core; built ahead of its §9 turn, before 02–05) | | none |
+| 9 | 07 Queries and summary | partial (tests written, not run on the dev machine; compose not run) | pushed directly (`e41293c`) | | reliability badge (10) |
+| 10 | 08 WhatsApp confirmation | partial (mock built; Twilio real untested; not run on the dev machine) | #13 | | none |
+| 11 | 09 Reminders and UPI link | partial (built before 08; the worker job is still a stub that does not use the 08 outbox) | #11, #12 | | sending through the 08 outbox, reminder queueing hooks in 03/06 |
 | 12 | 10 Reliability and credit limit | not started | | | none |
 | 13 | 13 Multilingual messages | not started | | | none |
 
@@ -39,9 +39,9 @@ Solid arrows are the build order. Dashed arrows go back from the step that fills
 
 | Earlier step | What it can't finish yet | Built now as | Closed by |
 |---|---|---|---|
-| 11 Seed | verified/disputed entries, the overdue reminder candidate | shops, customers, the scenario plan and the ledger history (written through the 06 services); customer limits make the over-limit case real | 08 adds states; 09 adds the reminder candidate; 10 checks the reliability profiles |
+| 11 Seed | verified/disputed entries, the overdue reminder candidate | shops, customers, the scenario plan and the ledger history (written through the 06 services); customer limits make the over-limit case real | 08 adds states (done, not run); 09 adds the reminder candidate; 10 checks the reliability profiles |
 | 03 Extraction | dates, credit check, notify | the whole graph; persist is real (through the 06 ledger) and customer resolution is real since 04; `resolve_dates` is a stub (as are `credit_check` and `notify_customer`) | 05, 10 and 08 replace their own node (04 replaced `resolve_customer`) |
-| 06 Ledger | the correction message to the customer after an undo | services return what was reversed | 08 sends the message |
+| 06 Ledger | the correction message to the customer after an undo | services return what was reversed | 08 sends the message (done, not run) |
 | 07 Queries | the reliability badge on balance answers | queries without the badge | 10 adds the badge |
 
 ## 3. Blockers right now
@@ -58,16 +58,16 @@ Tick an item in the PR that resolves it.
 | Gap | From | Closed by |
 |---|---|---|
 | ~~Entries isolation test: add a row to the harness in `backend/tests/test_isolation.py`~~ closed: `entries` case plus reverse/undo/correct/create tests | 01 | 06 (core) |
-| **Reminders isolation test: add reminder rows to the tenancy harness** | **01** | **09 (ready)** |
-| Twilio webhook tenant matching (only `find_customers_by_whatsapp_number` in `app/services/customer_lookup.py` exists) | 01 | 08 |
+| Reminders isolation test: add reminder rows to the tenancy harness | 01 | 09 |
+| ~~Twilio webhook tenant matching (only `find_customers_by_whatsapp_number` in `app/services/customer_lookup.py` exists)~~ closed: `match_inbound_sender` (several shops: the latest outbound message wins), then a session scoped to that shop (tests written, not run) | 01 | 08 |
 | ~~Audio upload route must be added to `NON_JSON_ALLOWED` in `app/api/csrf.py`, or it gets 415~~ closed: `/api/turn/audio` is listed and requires the `X-VK-Request: 1` header | 01 | 02 |
-| Full mock flow (login → add udhaar → query → payment → simulated WhatsApp reply) and a passing `scripts/smoke.sh` | 12 | 08 (03, 06 and 07 are in; 09 adds reminder queueing; the smoke script now checks the balance query, not run) |
-| **Reminder queueing on entry creation and cancellation on undo/reverse** | **09** | **03 & 06 integration hooks** |
-| **Twilio WhatsApp send in worker job** | **09** | **08 integration** |
+| ~~Full mock flow (login → add udhaar → query → payment → simulated WhatsApp reply) and a passing `scripts/smoke.sh`~~ built: `smoke.sh` now checks the confirmation in the simulated phone and that "OK" verifies the entry; **pending a run** (B1) | 12 | 08 |
+| Reminder queueing on entry creation and cancellation on undo/reverse | 09 | 03 and 06 integration hooks |
+| Reminder send in the worker job: 08's outbox exists (`whatsapp.queue_message(kind="reminder")` then `dispatch_queued`) but the job does not use it | 09 | a follow-up on 09 |
 
 ## 5. How we work
 
-Since 2026-11-29: steps are pushed straight to master and nothing is tested on the dev machine.
+Steps go through a PR per step. 07 was pushed directly once.
 
 - **One step at a time, in `SPEC.md` §9 order.** The next step starts only after the previous PR is merged.
 - **One branch per step**, made from a freshly pulled `master` and named `feat/NN-<slug>`. Plain branches, not worktrees.
@@ -128,4 +128,4 @@ Since 2026-11-29: steps are pushed straight to master and nothing is tested on t
 - ✅ 43 critical tests pass (route_auth, isolation, append_only)
 - ✅ 202 API and feature tests pass
 - ✅ 11 reminder logic tests pass
-- ⚠️ 3 migration tests expect 0006, now see 0007 (expected; migration 0007 is new)
+- ⚠️ 3 migration tests expected 0006 on master after this merged; the merge with 08 (PR #13) updates them, because 08's WhatsApp migration is renumbered to 0008 on top of 09's 0007 (not run on the dev machine)
