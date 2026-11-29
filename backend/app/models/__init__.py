@@ -32,6 +32,18 @@ from app.models.entry import (
 )
 from app.models.shop import Shop
 
+# Feature 08. Importing it also registers the append-only guard on entry_confirmations.
+from app.models.whatsapp import (
+    ConfirmationState,
+    EntryConfirmation,
+    InboundLabel,
+    InboundMessage,
+    MessageChannel,
+    MessageKind,
+    OutboundMessage,
+    OutboundStatus,
+)
+
 __all__ = [
     "ENTRY_ORDER",
     "ENTRY_ORDER_DESC",
@@ -42,12 +54,20 @@ __all__ = [
     "AppendOnlyError",
     "AuthSession",
     "Base",
+    "ConfirmationState",
     "Customer",
     "CustomerAlias",
     "Entry",
+    "EntryConfirmation",
     "EntryKind",
     "EntrySource",
+    "InboundLabel",
+    "InboundMessage",
     "Language",
+    "MessageChannel",
+    "MessageKind",
+    "OutboundMessage",
+    "OutboundStatus",
     "Shop",
     "ShopScoped",
     "UTCDateTime",
