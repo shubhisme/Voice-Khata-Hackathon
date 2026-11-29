@@ -11,7 +11,8 @@ WhatsApp, and followed up with polite reminders. See [SPEC.md](SPEC.md).
 > to the ledger. Customer resolution (04) matches names across scripts and honorifics and
 > remembers aliases. Dates (05) are resolved in code (kal, parso, agle somvar, hafte bhar mein, mahine ke end tak; festivals and N-tarikh ask instead).
 > Balance questions, lists (top owed, overdue, recently paid) and "Aaj ka hisaab" (07, `partial`) are answered read-only from the ledger, with a big ₹ card (no reliability badge until 10; tests written, not run on the dev machine).
-> WhatsApp (08), reminders (09) and credit limits (10) are **not built yet**.
+> WhatsApp confirmations and customer replies (08, `partial`) work in mock mode through an in-app simulated phone; Twilio real mode is built but untested with a real account, and nothing was run on the dev machine. See [WhatsApp](#whatsapp).
+> Reminders (09) and credit limits (10) are **not built yet**.
 > [SPEC.md](SPEC.md) §10 is the honest per-feature status.
 
 ## Run it
@@ -80,8 +81,11 @@ box.)
   not create another. History is written only for a seeded customer that has no entries yet,
   and is never appended to.
 - **No phone numbers are invented.** Customers show "number not added" until you set
-  `DEMO_CUSTOMER_PHONES` (below). Not built yet: customers verifying or disputing entries
-  (feature 08), reminders for the overdue customers (09), and reliability scores (10).
+  `DEMO_CUSTOMER_PHONES` (below).
+- **Some entries are already answered on WhatsApp** (feature 08): the customers planned as
+  "verified" or "disputed" have a mock confirmation and their "OK" or "Galat hai" reply, so
+  the ✓, the ⚑ and the dispute banner show on first boot. Not built yet: reminders for the
+  overdue customers (09) and reliability scores (10).
 
 To try WhatsApp with your own phone, put your number(s) in `.env` as comma-separated
 international numbers:
@@ -181,7 +185,8 @@ classify_intent ─┬─ add_udhaar / record_payment ─> extract_entries ─> 
   checkpointer (unverified; falls back to process memory if it cannot start).
 
 **Stubbed for now, each replaced by its own step:**
-- **Credit check (10)** and **WhatsApp confirmation (08)** do nothing yet.
+- **Credit check (10)** does nothing yet. (WhatsApp confirmations are real since 08; see
+  [WhatsApp](#whatsapp).)
 - **Reminders (09) and limits (10)** are recognised and answered with "this arrives in step
   NN"; nothing is done. (Adding customers is real since 04, and balance questions, lists and
   the daily summary since 07.)
@@ -233,8 +238,8 @@ integration is detected separately:
 `MOCK_MODE=true` forces all of them to mock even when keys are present.
 
 "Real" on the status page means *the keys are configured*. It does not mean the feature that
-uses them is built. Today the mic (STT) and the understanding pipeline (LLM) use them; neither
-has been tried with a real key yet. The WhatsApp features are not built in either mode.
+uses them is built. Today the mic (STT), the understanding pipeline (LLM) and WhatsApp (08)
+use them; none has been tried with a real key or account yet.
 
 ## Real mode
 
@@ -256,18 +261,65 @@ cp .env.example .env
 
 Then run `docker compose up --build` again.
 
-### Twilio WhatsApp sandbox
+The WhatsApp setup (sandbox join, webhook URLs) is in [WhatsApp](#whatsapp) below.
 
-> **Not functional yet.** The webhook route `/webhooks/twilio/whatsapp` arrives with
-> feature 08. Until then the status page shows the URL marked "not active until feature 08".
-> These steps are for when it lands.
+## WhatsApp
+
+After every saved udhaar or payment the customer gets a short message in **their** language
+(their own, else the shop's): amount, shop name, date and the balance from the ledger, e.g.
+"Namaste Anil Verma ji, 28 Nov, Sat ko aapke ₹450 udhaar Sharma General Store mein darj hue.
+Kul baaki: ₹1,230." An undo or correction of an entry they were told about sends a correction
+with the new balance. Their replies are understood:
+
+| Reply | What happens |
+|---|---|
+| "OK", "haan", "ठीक है", "बरोबर", "બરાબર" | the entry gets a green ✓ (verified) |
+| "Galat hai", "ये नहीं लिया", "चूक आहे", "ખોટું" | a red ⚑ (disputed), a banner on the home page, and "Dukaandaar ko bata diya gaya hai." |
+| "Mera kitna baaki hai", "माझे किती बाकी", "મારું કેટલું બાકી" | their own balance, from the ledger |
+| anything else | a polite default reply |
+
+"OK" and "Galat hai" apply to the customer's latest unconfirmed message from the last 7 days.
+**No reply can create, change or undo an entry.** Templates are unreviewed by native speakers.
+
+### Mock mode (default): the simulated phone
+
+With no Twilio keys, open **Customer phone** (http://localhost:3000/phone, labelled **MOCK**),
+pick a customer, and you see every message they were sent. Type their reply (or tap OK /
+Galat hai / Mera kitna baaki hai) and it runs through exactly the same handler as a real
+WhatsApp reply. The seeded demo shops already have a few confirmed and disputed entries.
+
+### Real mode: the Twilio WhatsApp sandbox
 
 1. In the Twilio console, open **Messaging → Try it out → Send a WhatsApp message**.
-2. From your phone, send the `join <two-words>` code shown there to the sandbox number.
-3. Set `NGROK_AUTHTOKEN` and the three Twilio variables in `.env`, then restart the stack.
-4. Open http://localhost:3000/status and copy the **Twilio WhatsApp webhook** URL
-   (`https://<your-ngrok-domain>/webhooks/twilio/whatsapp`).
-5. In the sandbox settings, paste it into **When a message comes in** (method `POST`).
+2. From each phone that should receive messages, send the `join <two-words>` code shown there
+   to the sandbox number (`+1 415 523 8886`).
+3. In `.env`, set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM`
+   (`whatsapp:+14155238886`) and `NGROK_AUTHTOKEN`. Put the joined numbers in
+   `DEMO_CUSTOMER_PHONES` (E.164, comma-separated; they go to the demo customers marked as
+   phone slots, 3 per shop), or add a number to a customer yourself. Restart the stack.
+4. Open http://localhost:3000/status. Copy the **Twilio WhatsApp webhook (incoming messages)**
+   URL (`https://<your-ngrok-domain>/webhooks/twilio/whatsapp`) into the sandbox setting
+   **When a message comes in** (method `POST`). The **status callback** URL
+   (`/webhooks/twilio/status`) is sent with every message automatically; nothing to paste.
+5. Both webhooks check `X-Twilio-Signature` and answer 403 otherwise. If you set
+   `PUBLIC_BASE_URL`, it must be exactly the base of the URL you pasted.
+
+In real mode the **Customer phone** page is read-only: replies come from real phones.
+
+**Sandbox limits** (from Twilio's docs, checked on 2026-11-29):
+- a number must send the `join` code first, and its sandbox session **expires 3 days** after
+  joining, after which it must join again (sends then fail with error **63015**);
+- free-form messages only go out within **24 hours** of the customer's last message to the
+  sandbox (joining counts); outside that window they fail with error **63016** (templates
+  would be needed, and the sandbox has no custom templates);
+- the sandbox number sends at most one message every 3 seconds; we do not throttle, so a
+  burst can have some messages refused.
+
+A message that cannot be delivered is never retried forever and never crashes anything: it
+shows as **undeliverable** with the reason (`no_number`, `63015 sandbox_not_joined`,
+`63016 outside_24h_window`, ...) in the thread, and as a warning on the balance card. Timeouts
+and 5xx errors are retried once at once, then by the worker (after 30 s, at most 3 attempts).
+Logs show only the masked number (last 4 digits) and never the message text.
 
 ## Ledger
 
@@ -300,15 +352,16 @@ API_INTERNAL_URL=http://localhost:8000 npm run dev
 ```
 
 `scripts/smoke.sh` boots the stack in a separate compose project, checks health, status and
-the web app, then tears it down. For now it reports `PARTIAL`: the add udhaar → query →
-payment steps are placeholders until features 06 and 07 exist. (The structured ledger API
-from 06 core exists now; the smoke steps are not wired to it yet.)
+the web app, logs in, adds an udhaar and a payment by text, asks the balance, then checks the
+confirmation in the simulated phone and that replying "OK" verifies the entry, and tears it
+down. It reports `PARTIAL` until reminders (09) are covered. It has not been run yet (no
+Docker on the dev machine).
 
 ## Repo layout
 
 ```
 docker-compose.yml  .env.example  SPEC.md  AGENTS.md  FEATURES/
 backend/   FastAPI api + worker (app/{api,config,modes,log,db,models,tenancy,security,validation,services,seed,worker,graph,nodes,prompts,mock}), migrations/, tests/
-web/       Next.js App Router UI (login, signup, profile, customers, status, /api proxy)
+web/       Next.js App Router UI (login, signup, profile, customers, phone, status, /api proxy)
 scripts/   smoke.sh
 ```
