@@ -13,7 +13,7 @@ We build **one step at a time, in the `SPEC.md` §9 order**, with no parallel tr
 | 3 | 11 Seed data | partial | #5 | | verified/disputed (08), reminder rows (09), score check (10) |
 | 4 | 02 Input and STT | partial | #6 | | the graph entry point (03) |
 | 5 | 03 Intent and extraction | partial | #7 | | dates (05), credit check (10), notify (08), queries (07) |
-| 6 | 04 Customer resolution | partial (all acceptance criteria pass in mock mode; compose not run) | `feat/04-customer-resolution` (number pending) | | none |
+| 6 | 04 Customer resolution | partial (all acceptance criteria pass in mock mode; compose not run) | #9 (supersedes #8) | | none |
 | 7 | 05 Date resolution | not started | | | none |
 | 8 | 06 Ledger, payments, undo | partial | #4 (core; built ahead of its §9 turn, before 02–05) | | correction WhatsApp message (08) |
 | 9 | 07 Queries and summary | not started | | | reliability badge (10) |

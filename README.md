@@ -5,10 +5,11 @@ dictates one sentence, and the entry is logged, totalled, confirmed to the custo
 WhatsApp, and followed up with polite reminders. See [SPEC.md](SPEC.md).
 
 > **Current state: skeleton (12), login and multi-tenancy (01), seed data (11), input and
-> STT (02), intent and extraction (03) and the ledger core (06), all `partial`.** The stack
+> STT (02), intent and extraction (03), customer resolution (04) and the ledger core (06), all `partial`.** The stack
 > boots with no keys, lets a shop log in, and understands udhaar, payments, undo and
 > corrections typed into one box (mock rules by default, Groq when configured), saving them
-> to the ledger. Fuzzy name matching (04), dates (05), balance queries and summaries (07),
+> to the ledger. Customer resolution (04) matches names across scripts and honorifics and
+> remembers aliases. Dates (05), balance queries and summaries (07),
 > WhatsApp (08), reminders (09) and credit limits (10) are **not built yet**.
 > [SPEC.md](SPEC.md) §10 is the honest per-feature status.
 
