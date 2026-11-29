@@ -85,8 +85,10 @@ def test_shape_in_default_mock_mode(
     assert body["public_base_url_source"] == "localhost"
     assert body["twilio_webhook"]["path"] == "/webhooks/twilio/whatsapp"
     assert body["twilio_webhook"]["url"] == "http://localhost:8000/webhooks/twilio/whatsapp"
-    assert body["twilio_webhook"]["webhook_ready"] is False
-    assert "feature 08" in body["twilio_webhook"]["note"]
+    assert body["twilio_webhook"]["webhook_ready"] is False  # mock mode: the route refuses
+    assert "Mock mode" in body["twilio_webhook"]["note"]
+    assert body["twilio_webhook"]["status_path"] == "/webhooks/twilio/status"
+    assert body["twilio_webhook"]["status_url"] == "http://localhost:8000/webhooks/twilio/status"
     assert calls == []  # no token: the ngrok API is not even queried
 
 
@@ -161,6 +163,26 @@ def test_real_llm_reported(client: TestClient, make_settings: Callable[..., Sett
     assert body["any_mock"] is True
 
 
-def test_webhook_route_does_not_exist_yet(client: TestClient) -> None:
-    # Guard against a placeholder that pretends to work before feature 08.
-    assert client.post("/webhooks/twilio/whatsapp").status_code == 404
+def test_webhook_routes_exist_but_refuse_in_mock_mode(client: TestClient) -> None:
+    # Feature 08: the routes exist; without Twilio configured they answer 403, never 200.
+    assert client.post("/webhooks/twilio/whatsapp").status_code == 403
+    assert client.post("/webhooks/twilio/status").status_code == 403
+
+
+def test_webhook_ready_when_whatsapp_is_real(
+    client: TestClient, make_settings: Callable[..., Settings]
+) -> None:
+    use(
+        make_settings(
+            twilio_account_sid="AC123",
+            twilio_auth_token="tok",
+            twilio_whatsapp_from="whatsapp:+14155238886",
+            public_base_url="https://khata.example.com",
+        )
+    )
+    body = get_status(client)
+    assert body["integrations"]["whatsapp"]["mode"] == "real"
+    assert body["twilio_webhook"]["webhook_ready"] is True
+    assert body["twilio_webhook"]["url"] == "https://khata.example.com/webhooks/twilio/whatsapp"
+    status_url = body["twilio_webhook"]["status_url"]
+    assert status_url == "https://khata.example.com/webhooks/twilio/status"

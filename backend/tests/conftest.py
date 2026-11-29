@@ -6,12 +6,13 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.api.deps import get_db
+from app.api.deps import get_db, get_session_factory
 from app.config import Settings, get_settings
 from app.graph.engine import configure_turn_engine
 from app.main import app
@@ -42,9 +43,18 @@ APP_ENV_VARS = [
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Keys exported in the developer's shell must not leak into tests. With no Groq key the
-    turn graph runs in mock mode, so no test can reach Groq."""
+    turn graph runs in mock mode, so no test can reach Groq. With no Twilio variables WhatsApp
+    is mock, and the Twilio transport refuses every request unless a test installs its own,
+    so no test can reach Twilio either."""
     for name in APP_ENV_VARS:
         monkeypatch.delenv(name, raising=False)
+    from app.services import whatsapp
+
+    def _no_network(request: httpx.Request) -> httpx.Response:
+        raise AssertionError(f"unexpected network call to {request.url.host}")
+
+    monkeypatch.setattr(whatsapp, "TWILIO_TRANSPORT", httpx.MockTransport(_no_network))
+    monkeypatch.setattr(whatsapp, "NGROK_TRANSPORT", httpx.MockTransport(_no_network))
     get_settings.cache_clear()
     configure_turn_engine(None)  # a fresh in-memory checkpointer for every test
     yield
@@ -107,6 +117,8 @@ def api(db_factory: sessionmaker[Session]) -> Iterator[Callable[[], TestClient]]
             session.close()
 
     app.dependency_overrides[get_db] = _get_db
+    # Feature 08: the Twilio webhooks build their own scoped sessions from the factory.
+    app.dependency_overrides[get_session_factory] = lambda: db_factory
     clients: list[TestClient] = []
 
     def _make() -> TestClient:

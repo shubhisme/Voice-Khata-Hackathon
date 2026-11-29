@@ -440,7 +440,6 @@ def test_the_graph_has_every_spec_node() -> None:
     ("module", "step"),
     [
         ("app.nodes.credit_check", "10"),
-        ("app.nodes.notify_customer", "08"),
     ],
 )
 def test_stub_nodes_are_labelled_as_stubs(module: str, step: str) -> None:

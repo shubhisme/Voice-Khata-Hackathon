@@ -99,6 +99,18 @@ CODES = [
     messages.SUMMARY_NET_ZERO,
     messages.SUMMARY_TOTALS,
     messages.SUMMARY_CREDIT,
+    # WhatsApp messages to customers (feature 08)
+    messages.WA_CONFIRM_UDHAAR,
+    messages.WA_CONFIRM_PAYMENT,
+    messages.WA_BALANCE_DUE,
+    messages.WA_BALANCE_ADVANCE,
+    messages.WA_BALANCE_CLEAR,
+    messages.WA_REPLY_HINT,
+    messages.WA_CORRECTION_UNDONE,
+    messages.WA_CORRECTION_REPLACED,
+    messages.WA_BALANCE_REPLY,
+    messages.WA_DISPUTE_ACK,
+    messages.WA_DEFAULT_REPLY,
 ]
 DEVANAGARI = re.compile(r"[ऀ-ॿ]")
 GUJARATI = re.compile(r"[઀-૿]")
@@ -137,7 +149,7 @@ def test_turn_templates_use_only_their_documented_fields() -> None:
     fields |= {"names": "N", "action": "X", "step": "07", "kind": "K", "old": "O", "new": "W"}
     fields |= {"option": "O", "existing": "E", "item": "I", "number": "+91******3210"}
     fields |= {"rows": "R", "given": "G", "returned": "T", "net": "C", "outstanding": "U"}
-    fields |= {"credit": "K", "days": "3"}
+    fields |= {"credit": "K", "days": "3", "shop": "S"}
     for code in CODES:
         for language in Language:
             assert messages.message(code, language, text="t", **fields)

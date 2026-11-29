@@ -138,7 +138,7 @@ def test_alembic_upgrade_and_downgrade_whole_chain(tmp_path: Path) -> None:
 
     command.upgrade(cfg, "head")
     command.upgrade(cfg, "head")  # re-running is a no-op
-    assert _version(url) == "0006"
+    assert _version(url) == "0007"
     assert _tables(url) == {
         "alembic_version",
         "shops",
@@ -146,6 +146,9 @@ def test_alembic_upgrade_and_downgrade_whole_chain(tmp_path: Path) -> None:
         "customers",
         "entries",
         "customer_aliases",
+        "outbound_messages",
+        "inbound_messages",
+        "entry_confirmations",
     }
 
     command.downgrade(cfg, "0001")
@@ -153,7 +156,7 @@ def test_alembic_upgrade_and_downgrade_whole_chain(tmp_path: Path) -> None:
     assert _tables(url) == {"alembic_version"}
 
     command.upgrade(cfg, "head")  # and back up again cleanly
-    assert _version(url) == "0006"
+    assert _version(url) == "0007"
 
 
 def test_alembic_0002_to_0003_adds_and_removes_entries_and_triggers(tmp_path: Path) -> None:
@@ -181,7 +184,7 @@ def test_alembic_has_exactly_one_head() -> None:
     from alembic.script import ScriptDirectory
 
     heads = ScriptDirectory.from_config(_alembic_config("sqlite://")).get_heads()
-    assert heads == ["0006"]
+    assert heads == ["0007"]
 
 
 def test_postgres_offline_sql_creates_and_drops_the_triggers(
@@ -357,6 +360,77 @@ def test_postgres_offline_sql_for_0006_creates_the_aliases_table(
     assert (
         "CREATE INDEX IF NOT EXISTS ix_customers_aliases ON customers USING GIN (aliases)" in down
     )
+
+
+def test_alembic_0006_to_0007_adds_and_removes_the_whatsapp_tables(tmp_path: Path) -> None:
+    """Feature 08: three new shop-scoped tables, and no change to ``entries``."""
+    url = f"sqlite:///{tmp_path / 'whatsapp.db'}"
+    cfg = _alembic_config(url)
+    command.upgrade(cfg, "0006")
+    new_tables = {"outbound_messages", "inbound_messages", "entry_confirmations"}
+    assert not new_tables & _tables(url)
+    engine = create_engine(url)
+    entry_columns = {c["name"] for c in inspect(engine).get_columns("entries")}
+    engine.dispose()
+
+    command.upgrade(cfg, "0007")
+    assert _version(url) == "0007"
+    assert new_tables <= _tables(url)
+    engine = create_engine(url)
+    inspector = inspect(engine)
+    assert {c["name"] for c in inspector.get_columns("entries")} == entry_columns
+    assert {c["name"] for c in inspector.get_columns("outbound_messages")} == {
+        "id",
+        "shop_id",
+        "customer_id",
+        "entry_id",
+        "kind",
+        "language",
+        "body",
+        "channel",
+        "to_number",
+        "status",
+        "status_reason",
+        "provider_sid",
+        "attempts",
+        "created_at",
+        "updated_at",
+    }
+    assert {c["name"] for c in inspector.get_columns("entry_confirmations")} == {
+        "id",
+        "shop_id",
+        "entry_id",
+        "state",
+        "inbound_message_id",
+        "created_at",
+    }
+    inbound_uniques = [
+        set(u["column_names"]) for u in inspector.get_unique_constraints("inbound_messages")
+    ]
+    assert {"provider_sid"} in inbound_uniques
+    engine.dispose()
+
+    command.downgrade(cfg, "0006")
+    assert _version(url) == "0006"
+    assert not new_tables & _tables(url)
+    assert {"shops", "customers", "entries", "customer_aliases"} <= _tables(url)
+    command.upgrade(cfg, "0007")
+    assert new_tables <= _tables(url)
+
+
+def test_postgres_offline_sql_for_0007_creates_the_whatsapp_tables(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    cfg = _alembic_config("postgresql+psycopg://u:p@localhost/x")
+    command.upgrade(cfg, "0006:0007", sql=True)
+    up = capsys.readouterr().out
+    for table in ("outbound_messages", "inbound_messages", "entry_confirmations"):
+        assert f"CREATE TABLE {table}" in up
+    assert "ALTER TABLE entries" not in up
+    command.downgrade(cfg, "0007:0006", sql=True)
+    down = capsys.readouterr().out
+    for table in ("entry_confirmations", "inbound_messages", "outbound_messages"):
+        assert f"DROP TABLE {table};" in down
 
 
 def test_migrations_match_the_models(tmp_path: Path) -> None:
