@@ -30,7 +30,9 @@
 Any outcome that stops a turn early (not found, no customer, cancelled, AI unavailable,
 save failed) goes straight to compose_reply. resolve_dates (05) sets promise dates in code
 and loops through clarify_date for a phrase it cannot read. notify_customer (08) queues the
-customer's WhatsApp confirmation or correction (sent after the commit). Stub: credit_check (10).
+customer's WhatsApp confirmation or correction (sent after the commit), and, through the same
+shared path, schedules or cancels the udhaar's reminders (15). credit_check (10) is real: it
+flags an udhaar that crosses the customer's limit but never blocks the save.
 """
 
 from __future__ import annotations
