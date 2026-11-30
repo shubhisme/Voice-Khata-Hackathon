@@ -181,3 +181,14 @@ def test_the_web_mirror_matches_the_catalogue_exactly() -> None:
     assert set(mirror) == set(WEB_CODES)
     for code in WEB_CODES:
         assert mirror[code] == {lang.value: messages.message(code, lang) for lang in Language}
+
+
+def test_every_code_has_the_same_placeholders_in_all_four_languages() -> None:
+    """A translation that drops or renames a ``{field}`` would raise KeyError (or print a
+    hole) at send time, so every language must use exactly the fields the Hinglish one does."""
+    field = re.compile(r"\{(\w*)\}")
+    for code, by_language in messages.CATALOGUE.items():
+        assert set(by_language) == set(Language), code
+        expected = set(field.findall(by_language[Language.HINGLISH]))
+        for language in Language:
+            assert set(field.findall(by_language[language])) == expected, (code, language)

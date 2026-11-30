@@ -19,7 +19,9 @@ adds LLM phrasing on top; the numbers always come from here.
 from __future__ import annotations
 
 import logging
+import uuid
 from collections.abc import Sequence
+from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -34,13 +36,17 @@ from app.models import (
     MessageKind,
     OutboundMessage,
     OutboundStatus,
+    Reminder,
+    ReminderStatus,
+    ReminderTone,
     Shop,
 )
-from app.services import ledger, whatsapp
+from app.services import ledger, reminders, whatsapp
 from app.services.dates import format_promise_date
 from app.services.ledger import LedgerAction, LedgerResult
 from app.services.numbers import format_inr
 from app.services.reports import ist_day
+from app.services.settlement import Settlement
 
 logger = logging.getLogger("voicekhata.notify")
 
@@ -176,12 +182,76 @@ def queue_correction(
     )
 
 
+# ------------------------------------------------------------------ reminders (feature 15)
+# Same contract as the messages above: in the caller's transaction, never raises, a failure
+# is logged by exception type only. Each hook runs in a savepoint, so a database error inside
+# it cannot poison the ledger transaction.
+
+
+def _queue_promise_reminder(db: Session, entry: Entry) -> None:
+    """An udhaar with a promise date gets a gentle reminder the day after it. No date: none."""
+    if entry.kind is not EntryKind.UDHAAR or entry.promise_date is None:
+        return
+    reminders.queue_reminder(
+        db, entry, ReminderTone.GENTLE, due_date=entry.promise_date + timedelta(days=1)
+    )
+
+
+def _cancel_closed_reminders(
+    db: Session, customer_id: uuid.UUID, settlement: Settlement | None = None
+) -> None:
+    """Cancel the queued reminders of every entry of this customer that is no longer an open
+    udhaar (fully paid or reversed). A partly paid udhaar stays open, so keeps its reminders."""
+    result = settlement if settlement is not None else ledger.balance_for(db, customer_id)
+    open_ids = {row.entry_id for row in result.open_udhaar}
+    stale = db.scalars(
+        select(Reminder.entry_id)
+        .where(
+            Reminder.customer_id == customer_id,
+            Reminder.status == ReminderStatus.QUEUED,
+        )
+        .distinct()
+    ).all()
+    for entry_id in stale:
+        if entry_id not in open_ids:
+            reminders._cancel_reminders_for_entry(db, entry_id)
+
+
+def reminders_for_saved(
+    db: Session, entries: Sequence[Entry], settlement: Settlement | None = None
+) -> None:
+    """After an udhaar or payment is saved: schedule the promise reminder, and let a payment
+    that settles an udhaar cancel that udhaar's queued reminders. Never raises."""
+    for entry in entries:
+        try:
+            with db.begin_nested():
+                if entry.kind is EntryKind.UDHAAR:
+                    _queue_promise_reminder(db, entry)
+                elif entry.kind is EntryKind.PAYMENT:
+                    _cancel_closed_reminders(db, entry.customer_id, settlement)
+        except Exception as exc:
+            logger.warning("could not update reminders for a saved entry: %s", type(exc).__name__)
+
+
+def reminders_for_reversal(db: Session, cancelled: Entry, replacement: Entry | None) -> None:
+    """After an undo, correction or reversal: cancel the reversed entry's reminders; a
+    correction schedules the replacement's. Never raises."""
+    try:
+        with db.begin_nested():
+            reminders._cancel_reminders_for_entry(db, cancelled.id)
+            if replacement is not None:
+                _queue_promise_reminder(db, replacement)
+    except Exception as exc:
+        logger.warning("could not update reminders for a reversal: %s", type(exc).__name__)
+
+
 def after_ledger_change(
     db: Session, result: LedgerResult, *, settings: Settings | None = None
 ) -> list[OutboundMessage]:
     """The one hook every ledger write calls before its commit. Never raises."""
     try:
         if result.action is LedgerAction.RECORD:
+            reminders_for_saved(db, result.created, result.settlement)
             queued = [queue_confirmation(db, entry, settings=settings) for entry in result.created]
             return [row for row in queued if row is not None]
         if result.reversed_entry is None:
@@ -209,6 +279,7 @@ def notify_reversal(
 ) -> list[OutboundMessage]:
     """The one correction path, for the graph's undo/correct and the entries API. Never
     raises."""
+    reminders_for_reversal(db, cancelled, replacement)
     try:
         row = queue_correction(db, cancelled, replacement, balance_paise, settings=settings)
     except Exception as exc:
@@ -221,6 +292,7 @@ def confirm_saved(
     db: Session, entries: Sequence[Entry], *, settings: Settings | None = None
 ) -> list[OutboundMessage]:
     """The graph's version of ``after_ledger_change`` for a turn's saved entries."""
+    reminders_for_saved(db, entries)
     out: list[OutboundMessage] = []
     for entry in entries:
         try:

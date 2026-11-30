@@ -1,6 +1,6 @@
 # Voice Khata — team progress and blockers
 
-**As of 2026-11-29.** Ten of the 13 steps are on `master`, all `partial`: 12 (Docker and mock mode), 01 (auth and multi-tenancy, PR #1), 06 (ledger core, PR #4, built ahead of its turn), 11 (seed data, PR #5), 02 (input and STT, PR #6), 03 (intent and extraction, PR #7), 04 (customer resolution, PR #9), 05 (date resolution, PR #10), 07 (queries and summary, pushed directly as `e41293c`) and 09 (reminders and UPI link, PRs #11 and #12, built before 08, out of the §9 order). Step 10, feature 08 (WhatsApp confirmation), is `partial` in PR #13. **Next after it is feature 13 (Multilingual messages).**
+**As of 2026-11-29.** Ten of the 13 feature steps are on `master`, all `partial`: 12 (Docker and mock mode), 01 (auth and multi-tenancy, PR #1), 06 (ledger core, PR #4, built ahead of its turn), 11 (seed data, PR #5), 02 (input and STT, PR #6), 03 (intent and extraction, PR #7), 04 (customer resolution, PR #9), 05 (date resolution, PR #10), 07 (queries and summary, pushed directly as `e41293c`) and 09 (reminders and UPI link, PRs #11 and #12, built before 08, out of the §9 order). Features 08 (WhatsApp, PR #13), 10 (reliability) and the UI redesign (14, PR #15) are also merged, all `partial`. Step 15 (this branch) wires the 09 reminder loop into the main pipeline. **Feature 13 (Multilingual messages) is deferred for dev time and stays `not started`.**
 
 We build **one step at a time, in the `SPEC.md` §9 order**, with no parallel tracks. `SPEC.md` §10 is the authoritative status table, and the deck quotes only that one. This file is the plan: where we are, what blocks what, and what is stuck right now. If the two ever disagree, `SPEC.md` wins and this file gets fixed.
 
@@ -18,10 +18,11 @@ We build **one step at a time, in the `SPEC.md` §9 order**, with no parallel tr
 | 8 | 06 Ledger, payments, undo | partial | #4 (core; built ahead of its §9 turn, before 02–05) | | none |
 | 9 | 07 Queries and summary | partial (tests written, not run on the dev machine; compose not run) | pushed directly (`e41293c`) | | reliability badge (10) |
 | 10 | 08 WhatsApp confirmation | partial (mock built; Twilio real untested; not run on the dev machine) | #13 | | none |
-| 11 | 09 Reminders and UPI link | partial (built before 08; the worker job is still a stub that does not use the 08 outbox) | #11, #12 | | sending through the 08 outbox, reminder queueing hooks in 03/06 |
+| 11 | 09 Reminders and UPI link | partial (built before 08; hooks and the outbox send wired in step 15, not run) | #11, #12 | | none |
 | 12 | 10 Reliability and credit limit | partial (built; tests written, not run on the dev machine) | | | reliability badge (07 closed) |
-| 13 | 13 Multilingual messages | not started | | | none |
-| 14 | 14 UI redesign (DESIGN.md) | partial (written blind: nothing run, typechecked or opened in a browser; backend additions B-1..B-9 and migration 0009 included) | this branch (`feat/14-ui-redesign`) | | a run on a machine with Docker and npm; fonts; contrast check |
+| 13 | 13 Multilingual messages | not started (deferred: dev time) | | | none |
+| 14 | 14 UI redesign (DESIGN.md) | partial (written blind: nothing run, typechecked or opened in a browser; backend additions B-1..B-9 and migration 0009 included) | #15 (merged) | | a run on a machine with Docker and npm; fonts; contrast check |
+| 15 | 15 Reminder pipeline (09 wired into the main path) | partial (tests written, not run on the dev machine) | this branch (`feat/15-reminder-pipeline`) | | a pytest run; a real Twilio send of a reminder |
 
 ## 2. Where the order runs backwards
 
@@ -63,8 +64,8 @@ Tick an item in the PR that resolves it.
 | ~~Twilio webhook tenant matching (only `find_customers_by_whatsapp_number` in `app/services/customer_lookup.py` exists)~~ closed: `match_inbound_sender` (several shops: the latest outbound message wins), then a session scoped to that shop (tests written, not run) | 01 | 08 |
 | ~~Audio upload route must be added to `NON_JSON_ALLOWED` in `app/api/csrf.py`, or it gets 415~~ closed: `/api/turn/audio` is listed and requires the `X-VK-Request: 1` header | 01 | 02 |
 | ~~Full mock flow (login → add udhaar → query → payment → simulated WhatsApp reply) and a passing `scripts/smoke.sh`~~ built: `smoke.sh` now checks the confirmation in the simulated phone and that "OK" verifies the entry; **pending a run** (B1) | 12 | 08 |
-| Reminder queueing on entry creation and cancellation on undo/reverse | 09 | 03 and 06 integration hooks |
-| Reminder send in the worker job: 08's outbox exists (`whatsapp.queue_message(kind="reminder")` then `dispatch_queued`) but the job does not use it | 09 | a follow-up on 09 |
+| ~~Reminder queueing on entry creation and cancellation on undo/reverse~~ closed in step 15: `notify.reminders_for_saved` and `reminders_for_reversal`, shared by the turn graph and the entries API (tests written, not run) | 09 | 15 |
+| ~~Reminder send in the worker job~~ closed in step 15: the job queues through the 08 outbox, then dispatches; quiet hours in IST; banned-phrase filter (tests written, not run) | 09 | 15 |
 | ~~Reliability badge in balance queries and the dashboard~~ closed: `answer_balance` computes reliability and adds it to report JSON (not run on dev machine) | 07 | 10 |
 | UI redesign (14): fonts are only named in CSS, not bundled (no npm package could be added), so "fonts load offline" is unmet | 14 | a follow-up on a machine that can run npm |
 | UI redesign (14): `npm ci`, `next build`, typecheck, lint and the node tests were never run; `package.json` and the lockfile are unchanged | 14 | a machine with npm |
