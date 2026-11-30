@@ -11,9 +11,9 @@ WhatsApp, and followed up with polite reminders. See [SPEC.md](SPEC.md).
 > to the ledger. Customer resolution (04) matches names across scripts and honorifics and
 > remembers aliases. Dates (05) are resolved in code (kal, parso, agle somvar, hafte bhar mein, mahine ke end tak; festivals and N-tarikh ask instead).
 > Balance questions, lists (top owed, overdue, recently paid) and "Aaj ka hisaab" (07, `partial`) are answered read-only from the ledger, with a big ₹ card (no reliability badge until 10; tests written, not run on the dev machine).
-> Reminders (09, `partial`) are auto-scheduled for the day after a promise date, with tone escalation (gentle → firm → final) and UPI pay links (idempotent worker, Twilio stub).
+> Reminders (09 + 15, `partial`) are scheduled the day after a promise date and sent by the worker through the WhatsApp outbox (the simulated phone in mock mode), with tone escalation (gentle → firm → final), quiet hours (21:00-08:00 IST), a banned-phrase filter and UPI pay links. Not run on the dev machine.
 > WhatsApp confirmations and customer replies (08, `partial`) work in mock mode through an in-app simulated phone; Twilio real mode is built but untested with a real account, and nothing was run on the dev machine. See [WhatsApp](#whatsapp).
-> Credit limits (10) are **not built yet**; the reminder worker job (09) does not send through the WhatsApp outbox yet.
+> Credit limits (10) are **not built yet**.
 > [SPEC.md](SPEC.md) §10 is the honest per-feature status.
 
 ## Run it
