@@ -10,7 +10,7 @@ export function RedirectIfSignedIn() {
   const { shop } = useAuth();
   const router = useRouter();
   useEffect(() => {
-    if (shop) router.replace("/");
+    if (shop) router.replace("/dashboard");
   }, [shop, router]);
   return null;
 }

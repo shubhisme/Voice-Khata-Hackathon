@@ -16,8 +16,9 @@ RUN groupadd --system --gid 10001 app \
        --shell /usr/sbin/nologin app
 
 # Dependencies in their own layer: only rebuilt when requirements.txt changes.
-COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements.txt requirements-dev.txt ./
+RUN pip install --no-cache-dir -r requirements.txt && \
+    pip install --no-cache-dir -r requirements-dev.txt
 
 COPY alembic.ini ./
 COPY migrations ./migrations

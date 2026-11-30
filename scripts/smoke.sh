@@ -7,8 +7,12 @@
 # Uses its own compose project name, so `down -v` only removes the smoke test's volume,
 # never your normal dev database. It still needs host ports 8000, 3000 and 4040 free.
 #
-# STATUS: skeleton checks only. The add udhaar -> query -> payment flow is marked below
-# and will be filled in once features 06 and 07 exist. Until then this script reports PARTIAL.
+# STATUS: skeleton checks, login, and the mock-mode ledger flow through the turn pipeline
+# (feature 03: add udhaar and a payment for Verma, checked through /api/entries), then the
+# balance query (feature 07), compared with /api/customers/{id}/balance, then WhatsApp in
+# mock mode (feature 08): the confirmation in the simulated phone and the customer's "OK"
+# marking the entry verified. Reminders (09) are not covered yet, so this script still
+# reports PARTIAL. Written for 08; not run on the dev machine (no Docker there).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -63,7 +67,7 @@ step "Checking /api/status on the api"
 status="$(curl -fsS "$API/api/status")"
 expect_contains "$status" '"integrations"' "status has integrations"
 expect_contains "$status" '"any_mock":true' "no keys means mock"
-expect_contains "$status" '"webhook_ready":false' "webhook honestly marked not ready"
+expect_contains "$status" '"webhook_ready":false' "webhook not ready in mock mode (it answers 403)"
 
 step "Checking the web app ($WEB)"
 wait_for "$WEB/"
@@ -94,11 +98,74 @@ for svc in db api worker web ngrok; do
 done
 
 # ---------------------------------------------------------------------------------------
-# TODO(features 06, 07): ledger flow in mock mode. Not implemented yet. Fill in:
-#   1. log in as the seeded demo shop (login done above; customers come with feature 11)
-#   2. add udhaar:     "Sharma ji ke 450 udhaar, kal denge"
-#   3. query balance:  "Sharma ji ka kitna baaki hai"  -> expect 450
-#   4. record payment: "Sharma ji ne 300 wapas diye"   -> expect balance 150
-# ---------------------------------------------------------------------------------------
+# Ledger flow in mock mode (features 03 + 06), as the Sharma demo shop. Anil Verma is the
+# only Verma there, so the 04 stub resolver matches "Verma ji" without asking.
+step "Turn pipeline: add udhaar and a payment by text (mock rules, no keys)"
+jar="$(mktemp)"
+curl -fsS -o /dev/null -c "$jar" -H 'Content-Type: application/json' \
+  -d '{"email":"sharma@demo.voicekhata.test","password":"demo1234"}' "$WEB/api/auth/login"
+turn() {
+  curl -fsS -b "$jar" -H 'Content-Type: application/json' -d "{\"text\": \"$1\"}" "$WEB/api/turn"
+}
+udhaar="$(turn 'Verma ji ke 450 udhaar, kal denge')"
+expect_contains "$udhaar" '"status":"ok"' "udhaar turn understood"
+expect_contains "$udhaar" '"type":"entry_saved"' "udhaar turn returns a saved-entry card"
+expect_contains "$udhaar" '"amount_paise":45000' "udhaar amount is 45000 paise"
+expect_contains "$udhaar" '"/reverse"' "card carries the Undo action"
+payment="$(turn 'Verma ji ne 200 wapas diye')"
+expect_contains "$payment" '"kind":"payment"' "payment turn saved as a payment"
+expect_contains "$payment" '"amount_paise":20000' "payment amount is 20000 paise"
 
-printf '\nSMOKE PARTIAL: skeleton checks passed; ledger flow steps pending features 06/07.\n'
+step "Checking the saved entries through /api/entries"
+entries="$(curl -fsS -b "$jar" "$WEB/api/entries?limit=2")"
+expect_contains "$entries" '"raw_text":"Verma ji ne 200 wapas diye"' "payment entry stored with its raw text"
+expect_contains "$entries" '"raw_text":"Verma ji ke 450 udhaar, kal denge"' "udhaar entry stored with its raw text"
+expect_contains "$entries" '"promise_phrase":"kal denge"' "promise phrase kept (dates are step 05)"
+expect_contains "$entries" '"source":"text"' "entries record the text source"
+
+step "Turn pipeline: balance query (feature 07, read-only)"
+before="$(curl -fsS -b "$jar" "$WEB/api/entries?limit=1")"
+query="$(turn 'Verma ji ka kitna baaki hai')"
+expect_contains "$query" '"status":"ok"' "balance question answered"
+expect_contains "$query" '"type":"balance"' "balance query returns a balance card"
+expect_contains "$query" '"reliability":null' "reliability badge stays empty until feature 10"
+# The first "<field>": value in a JSON body (a uuid or an integer); empty when absent.
+first_field() {
+  { printf '%s' "$1" | grep -o "\"$2\":\"\{0,1\}-\{0,1\}[0-9a-f-]*" || true; } |
+    head -1 | sed 's/.*://; s/"//g'
+}
+customer="$(first_field "$query" customer_id)"
+[ -n "$customer" ] || fail "balance card has no customer_id"
+card_balance="$(first_field "$query" balance_paise)"
+ledger_balance="$(first_field "$(curl -fsS -b "$jar" "$WEB/api/customers/$customer/balance")" balance_paise)"
+[ -n "$card_balance" ] && [ "$card_balance" = "$ledger_balance" ] ||
+  fail "balance card says '$card_balance', the ledger says '$ledger_balance'"
+echo "ok: balance card equals the ledger balance ($card_balance paise)"
+[ "$(curl -fsS -b "$jar" "$WEB/api/entries?limit=1")" = "$before" ] || fail "the query wrote an entry"
+echo "ok: the query wrote nothing"
+
+step "WhatsApp in mock mode (feature 08): simulated phone, then the customer replies OK"
+code="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$API/webhooks/twilio/whatsapp")"
+[ "$code" = "403" ] || fail "unsigned webhook in mock mode returned $code, expected 403"
+echo "ok: the Twilio webhook refuses unsigned requests (403)"
+phone="$(curl -fsS -b "$jar" "$WEB/api/phone/$customer")"
+expect_contains "$phone" '"kind":"confirmation"' "the simulated phone shows a confirmation"
+expect_contains "$phone" '"channel":"mock"' "it went through the mock channel"
+# The entry of the last confirmation in the thread (the payment's, the latest unconfirmed).
+last_entry="$(
+  { printf '%s' "$phone" | grep -o '"kind":"confirmation"[^}]*"entry_id":"[0-9a-f-]*"' || true; } |
+    tail -1 | sed 's/.*"entry_id":"//; s/"$//'
+)"
+[ -n "$last_entry" ] || fail "no confirmation with an entry_id in the phone thread"
+answer="$(curl -fsS -b "$jar" -H 'Content-Type: application/json' -d '{"body": "OK"}' \
+  "$WEB/api/phone/$customer/reply")"
+expect_contains "$answer" '"label":"confirm"' "the reply OK is classified as confirm"
+related="$(first_field "$answer" related_entry_id)"
+[ "$related" = "$last_entry" ] ||
+  fail "OK went to entry '$related', expected the last confirmation's entry '$last_entry'"
+echo "ok: OK applies to the last confirmation's entry"
+expect_contains "$(curl -fsS -b "$jar" "$WEB/api/entries/$related")" '"confirmation":"verified"' \
+  "the entry is now verified"
+rm -f "$jar"
+
+printf '\nSMOKE PARTIAL: skeleton, login, add udhaar/payment, the balance query and the mock WhatsApp confirmation passed; reminders (09) are not covered yet.\n'

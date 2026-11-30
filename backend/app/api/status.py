@@ -13,8 +13,10 @@ from pydantic import BaseModel
 
 from app.config import Settings, get_settings
 from app.modes import IntegrationState, detect_modes
+from app.seed import DEMO_PASSWORD, DEMO_SHOPS
 from app.services.ngrok import fetch_ngrok_public_url
 from app.services.public_url import (
+    TWILIO_STATUS_WEBHOOK_PATH,
     TWILIO_WHATSAPP_WEBHOOK_PATH,
     PublicUrlSource,
     resolve_public_base_url,
@@ -22,8 +24,17 @@ from app.services.public_url import (
 
 router = APIRouter()
 
-WEBHOOK_NOT_READY_NOTE = (
-    "Not active until feature 08 (WhatsApp confirmation). The route does not exist yet."
+# Feature 08: the routes exist. They are "ready" only when WhatsApp is real (all three Twilio
+# variables set, MOCK_MODE not true); in mock mode they answer 403 and the simulated phone
+# (/phone in the web app) stands in for WhatsApp.
+WEBHOOK_MOCK_NOTE = (
+    "Mock mode: Twilio is not configured, so both webhooks answer 403. Customer messages "
+    "appear in the simulated phone (/phone)."
+)
+WEBHOOK_READY_NOTE = (
+    "Paste the inbound URL into the Twilio sandbox setting 'When a message comes in' (POST). "
+    "Delivery reports come back to the status URL automatically. A localhost URL cannot be "
+    "reached by Twilio: set NGROK_AUTHTOKEN or PUBLIC_BASE_URL."
 )
 
 
@@ -59,6 +70,34 @@ class TwilioWebhookOut(BaseModel):
     url: str
     webhook_ready: bool
     note: str
+    # Feature 08: the delivery-status callback, sent with each message as StatusCallback.
+    status_path: str
+    status_url: str
+
+
+class DemoAccountOut(BaseModel):
+    label: str
+    email: str
+    password: str
+
+
+def demo_accounts(settings: Settings) -> list[DemoAccountOut]:
+    """The seeded demo logins, for the login page's one-tap buttons (UI redesign B-7).
+
+    Empty unless ``SEED_DEMO`` is on. This publishes the demo password on a public route, by
+    design and only in demo mode: the seed uses the same documented credentials. Email and
+    password come from the seed module's constants, never duplicated here.
+    """
+    if not settings.seed_demo:
+        return []
+    return [
+        DemoAccountOut(
+            label=f"{shop.name} · {shop.preferred_language.value.capitalize()}",
+            email=shop.email,
+            password=DEMO_PASSWORD,
+        )
+        for shop in DEMO_SHOPS
+    ]
 
 
 class StatusResponse(BaseModel):
@@ -70,6 +109,7 @@ class StatusResponse(BaseModel):
     public_base_url: str
     public_base_url_source: PublicUrlSource
     twilio_webhook: TwilioWebhookOut
+    demo_accounts: list[DemoAccountOut] = []
 
 
 def get_ngrok_transport() -> httpx.AsyncBaseTransport | None:
@@ -114,7 +154,11 @@ async def status(
         twilio_webhook=TwilioWebhookOut(
             path=TWILIO_WHATSAPP_WEBHOOK_PATH,
             url=base_url + TWILIO_WHATSAPP_WEBHOOK_PATH,
-            webhook_ready=False,
-            note=WEBHOOK_NOT_READY_NOTE,
+            # The route exists since feature 08; it works only when WhatsApp is real.
+            webhook_ready=modes.whatsapp.is_real,
+            note=WEBHOOK_READY_NOTE if modes.whatsapp.is_real else WEBHOOK_MOCK_NOTE,
+            status_path=TWILIO_STATUS_WEBHOOK_PATH,
+            status_url=base_url + TWILIO_STATUS_WEBHOOK_PATH,
         ),
+        demo_accounts=demo_accounts(settings),
     )

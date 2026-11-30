@@ -1,0 +1,246 @@
+/* Sign in, Sign up and shared form pieces (DESIGN.md section 4). Tokens only, no raw hex.
+   Laptop only: no mobile breakpoints. */
+
+.auth-split {
+  display: grid;
+  grid-template-columns: 55fr 45fr;
+  min-height: 100vh;
+  background: var(--bg);
+}
+
+/* ---- Brand panel (left, 55%) ------------------------------------------------------ */
+.auth-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding: 48px 64px;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+html[data-theme="haldi"] .auth-brand {
+  border-right: 6px dotted var(--on-band-accent);
+}
+html[data-theme="neel"] .auth-brand {
+  background-image: radial-gradient(circle at 6px 6px, rgba(255, 255, 255, 0.06) 2px, transparent 3px);
+  background-size: 14px 14px;
+}
+.auth-brand-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.auth-tagline {
+  margin: 0;
+  max-width: 520px;
+  font-family: var(--font-heading);
+  font-size: 40px;
+  line-height: 52px;
+  font-weight: 700;
+  color: var(--on-primary);
+}
+.auth-benefits {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 20px;
+  line-height: 28px;
+}
+.auth-benefits li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.auth-benefits svg {
+  flex: none;
+  color: var(--on-band-accent);
+}
+.auth-illustration {
+  margin-top: auto;
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+}
+
+/* ---- Form side (right, 45%) ------------------------------------------------------- */
+.auth-form-side {
+  display: grid;
+  place-items: center;
+  padding: 32px;
+}
+.auth-card {
+  width: 100%;
+  max-width: 440px;
+}
+.auth-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+}
+.auth-tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  margin-bottom: -1px;
+  border-bottom: 3px solid transparent;
+  color: var(--text-muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+.auth-tab:hover {
+  color: var(--text);
+}
+.auth-tab[aria-current="page"] {
+  color: var(--text);
+  border-bottom-color: var(--primary);
+}
+.auth-heading {
+  margin-bottom: 16px;
+}
+.auth-heading:focus {
+  outline: none;
+}
+.auth-heading:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+}
+.auth-form {
+  display: grid;
+  gap: 16px;
+}
+.auth-form > .btn {
+  width: 100%;
+}
+.auth-actions {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+}
+.auth-switch {
+  margin: 20px 0 0;
+}
+.auth-demo {
+  display: grid;
+  gap: 10px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--border);
+}
+.auth-demo-title {
+  margin: 0;
+  font-weight: 700;
+}
+.auth-demo-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.auth-demo-buttons .btn {
+  min-height: 44px;
+  text-align: left;
+}
+
+/* ---- Step indicator --------------------------------------------------------------- */
+.auth-step {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.auth-step-label {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.auth-step-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.auth-step-bar span {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border);
+}
+.auth-step-bar span[data-done="true"] {
+  background: var(--primary);
+}
+
+/* ---- Shared form pieces (also used by Settings) ----------------------------------- */
+.field input[readonly] {
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+.field input:disabled {
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+.field-error-box {
+  margin: 0;
+  color: var(--danger);
+  font-size: 14px;
+  line-height: 20px;
+}
+.lang-fieldset {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.lang-fieldset legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.lang-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.lang-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.lang-card:hover {
+  background: var(--surface-2);
+}
+.lang-card:has(input:checked) {
+  border: 2px solid var(--primary);
+  padding: 7px 13px;
+  background: var(--surface-2);
+}
+.lang-card:has(input:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.lang-card-text {
+  display: grid;
+  line-height: 20px;
+}
+.lang-card-native {
+  font-weight: 700;
+}
+.lang-card-english {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.lang-card-tick {
+  flex: none;
+  color: var(--primary);
+}

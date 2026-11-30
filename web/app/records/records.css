@@ -1,0 +1,381 @@
+/* Purane Records (DESIGN.md section 7). Tokens only, no raw hex. Laptop only: no breakpoints. */
+
+.rec-hint {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+/* ---- tabs -------------------------------------------------------------------------- */
+.rec-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 2px solid var(--border);
+}
+.rec-tab {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rec-tab:hover {
+  color: var(--text);
+}
+.rec-tab[aria-selected="true"] {
+  color: var(--text);
+  border-bottom-color: var(--primary);
+}
+.rec-tabs-small {
+  margin-bottom: 16px;
+}
+
+/* ---- customer khata: split ---------------------------------------------------------- */
+.rec-split {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.rec-list-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  position: sticky;
+  top: 16px;
+}
+.rec-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  max-height: 560px;
+  overflow-y: auto;
+}
+.rec-list-item {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-left: 4px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rec-list-item:hover {
+  background: var(--surface-2);
+}
+.rec-list-item[aria-current="true"] {
+  background: var(--surface-2);
+  border-left-color: var(--primary);
+}
+.rec-list-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.rec-list-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.rec-list-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rec-list-balance {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rec-detail {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+.rec-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+}
+.rec-head p {
+  margin: 4px 0 0;
+}
+.rec-head-balance {
+  display: grid;
+  justify-items: end;
+  align-content: start;
+  gap: 4px;
+  text-align: right;
+}
+.rec-ledger-card,
+.rec-sub-card {
+  padding: 16px;
+}
+
+/* ---- ledger table ---------------------------------------------------------------- */
+.rec-ledger {
+  position: relative;
+}
+.rec-ledger-scroll {
+  max-height: 520px;
+  overflow: auto;
+}
+.rec-table td,
+.rec-table th {
+  vertical-align: top;
+}
+.rec-chip-inline {
+  margin-left: 8px;
+}
+.rec-link-btn {
+  min-height: 32px;
+  padding: 0 4px;
+  font-size: 14px;
+}
+.rec-row-reversed .rec-strike {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+.rec-row-hl td {
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+}
+.rec-row-hl {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+/* Bahi theme: ruled paper with a red margin line 56px from the left edge (other themes zebra). */
+html[data-theme="bahi"] .rec-ledger {
+  background: var(--surface);
+}
+html[data-theme="bahi"] .rec-ledger::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 56px;
+  width: 2px;
+  z-index: 2;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--danger) 60%, transparent);
+}
+html[data-theme="bahi"] .rec-table th:first-child,
+html[data-theme="bahi"] .rec-table td:first-child {
+  padding-left: 68px;
+}
+html[data-theme="bahi"] .rec-table td {
+  border-bottom: 1px solid color-mix(in srgb, var(--danger) 18%, transparent);
+}
+
+/* ---- verification marks --------------------------------------------------------------- */
+.rec-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 700;
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+.rec-mark-verified {
+  background: var(--success);
+  color: var(--on-primary);
+}
+.rec-mark-disputed {
+  background: var(--danger);
+  color: var(--on-primary);
+}
+.rec-mark-button {
+  min-height: 32px;
+  cursor: pointer;
+}
+
+/* ---- WhatsApp sub-tab ------------------------------------------------------------------ */
+.rec-panel {
+  display: grid;
+  gap: 16px;
+}
+.rec-wa-top {
+  display: flex;
+  gap: 8px;
+}
+.rec-wa-thread {
+  list-style: none;
+  margin: 0;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  max-height: 420px;
+  overflow-y: auto;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.rec-wa-bubble {
+  max-width: 78%;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.rec-wa-out {
+  justify-self: start;
+  background: var(--surface);
+}
+.rec-wa-in {
+  justify-self: end;
+  background: var(--surface-2);
+}
+.rec-wa-head,
+.rec-wa-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.rec-wa-body {
+  margin: 4px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.rec-wa-failed {
+  color: var(--danger);
+}
+.rec-wa-reply {
+  display: grid;
+  gap: 8px;
+}
+.rec-chip-row {
+  display: flex;
+  gap: 8px;
+}
+.rec-inline-form {
+  display: flex;
+  gap: 8px;
+}
+.rec-inline-form .input {
+  flex: 1;
+}
+
+/* ---- Naam sub-tab ---------------------------------------------------------------------- */
+.rec-alias-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.rec-alias-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  padding: 4px 0;
+}
+.rec-alias-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.rec-alias-list .btn {
+  margin-left: auto;
+}
+.rec-alias-form {
+  display: grid;
+  gap: 6px;
+}
+
+/* ---- Baatcheet tab -------------------------------------------------------------------- */
+.rec-chat {
+  display: grid;
+  gap: 24px;
+}
+.rec-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px;
+}
+.rec-filters .field select {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+}
+.rec-day {
+  display: grid;
+  gap: 12px;
+}
+.rec-day-title {
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 4px;
+}
+.rec-turns {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 20px;
+}
+.rec-turn {
+  display: grid;
+  gap: 8px;
+}
+.rec-bubble {
+  max-width: 72%;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+}
+.rec-bubble-me {
+  justify-self: end;
+  background: var(--surface-2);
+}
+.rec-bubble-bot {
+  justify-self: start;
+  background: var(--surface);
+}
+.rec-bubble-text {
+  margin: 0 0 4px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.rec-bubble-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.rec-bubble-me .rec-bubble-foot {
+  justify-content: flex-end;
+}
+.rec-more {
+  display: flex;
+  justify-content: center;
+}
+.rec-unavailable {
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+}

@@ -1,93 +1,16 @@
-:root {
-  --bg: #fbfaf7;
-  --fg: #1d1b16;
-  --muted: #6b675d;
-  --border: #e2ded3;
-  --accent: #8a4b08;
-  --mock-bg: #fff1c2;
-  --mock-fg: #5c3d00;
-  --real-bg: #d8f3dc;
-  --real-fg: #14532d;
-  --pending-bg: #ece9f7;
-  --pending-fg: #3b3170;
-  --error-bg: #fde2e1;
-  --error-fg: #7f1d1d;
-  --success-bg: #d8f3dc;
-  --success-fg: #14532d;
-  color-scheme: light dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #16150f;
-    --fg: #ece9df;
-    --muted: #a39f93;
-    --border: #34322a;
-    --accent: #f0a04b;
-    --mock-bg: #4a3800;
-    --mock-fg: #ffe7a3;
-    --real-bg: #12391f;
-    --real-fg: #b7f0c5;
-    --pending-bg: #2a2550;
-    --pending-fg: #d6d0ff;
-    --error-bg: #4a1414;
-    --error-fg: #ffd1cf;
-    --success-bg: #12391f;
-    --success-fg: #b7f0c5;
-  }
-}
 
 * {
   box-sizing: border-box;
 }
 
-html,
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--fg);
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    "Noto Sans",
-    "Noto Sans Devanagari",
-    "Noto Sans Gujarati",
-    sans-serif;
-  line-height: 1.5;
-}
-
 a {
-  color: var(--accent);
+  color: var(--primary);
 }
 
 code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.9em;
   overflow-wrap: anywhere;
-}
-
-.site-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  max-width: 56rem;
-  margin: 0 auto;
-  padding: 1rem 1.25rem;
-  border-bottom: 1px solid var(--border);
-}
-
-.brand {
-  font-weight: 700;
-  color: var(--fg);
-  text-decoration: none;
-}
-
-.container {
-  max-width: 56rem;
-  margin: 0 auto;
-  padding: 1.5rem 1.25rem 3rem;
 }
 
 .stack > * + * {
@@ -101,10 +24,6 @@ code {
   gap: 1rem;
 }
 
-h1 {
-  margin: 0;
-  font-size: 1.6rem;
-}
 
 .lead {
   font-size: 1.15rem;
@@ -128,6 +47,7 @@ h1 {
 .button,
 button {
   display: inline-block;
+  min-height: 2.75rem; /* 44px tap target */
   padding: 0.5rem 0.9rem;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -211,6 +131,11 @@ th {
   color: var(--real-fg);
 }
 
+.badge-error {
+  background: var(--error-bg);
+  color: var(--error-fg);
+}
+
 .badge-pending {
   background: var(--pending-bg);
   color: var(--pending-fg);
@@ -243,16 +168,10 @@ th {
   }
 }
 
-.nav {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
 .link-button {
   padding: 0;
   border: 0;
-  color: var(--accent);
+  color: var(--primary);
   text-decoration: underline;
 }
 
@@ -295,9 +214,9 @@ select {
 
 button.primary {
   justify-self: start;
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--bg);
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
   font-weight: 600;
 }
 
@@ -306,4 +225,311 @@ button.primary {
   border-radius: 6px;
   background: var(--success-bg);
   color: var(--success-fg);
+}
+
+/* Input screen (feature 02) */
+.turn-label {
+  display: block;
+  font-weight: 600;
+}
+
+.turn-input {
+  display: block;
+  width: 100%;
+  min-height: 8rem;
+  padding: 0.75rem;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 1.25rem; /* 16px or more stops iOS Safari zooming on focus */
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.turn-input:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.turn-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.turn-send,
+.turn-mic {
+  min-width: 2.75rem;
+}
+
+.turn-mic-live {
+  border-color: var(--error-fg);
+  background: var(--error-bg);
+  color: var(--error-fg);
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+}
+
+.toggle input {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.reply-card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-left: 6px solid var(--primary);
+  border-radius: 8px;
+}
+
+.reply-card .badge {
+  justify-self: start;
+  white-space: normal;
+}
+
+.reply-text {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.transcript {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Feature 03: the question the agent is waiting on, and the saved-entry cards. */
+.reply-clarify {
+  border-left-color: var(--pending-fg);
+  background: var(--pending-bg);
+}
+
+.reply-clarify .reply-text {
+  color: var(--pending-fg);
+  font-weight: 600;
+}
+
+.entry-cards {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry-card {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.entry-card p {
+  margin: 0;
+}
+
+.entry-card-undone {
+  opacity: 0.65;
+}
+
+.entry-head,
+.entry-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.entry-amount {
+  margin-left: auto;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.entry-foot {
+  justify-content: space-between;
+}
+
+.entry-undo {
+  min-height: 2.5rem;
+  padding: 0.25rem 1rem;
+}
+
+/* Feature 07: balance, list and daily-summary cards. */
+.balance-big {
+  font-size: 2.25rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.balance-advance {
+  color: var(--real-fg, inherit);
+}
+
+.balance-lines {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.balance-lines li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.balance-line-amount {
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.balance-line-reversed {
+  opacity: 0.6;
+}
+
+.summary-totals {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+
+.summary-totals dt,
+.summary-totals dd {
+  margin: 0;
+}
+
+.summary-totals dd {
+  text-align: right;
+  font-weight: 600;
+}
+
+.summary-big {
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+/* Feature 04: remembered spoken names on the customers page. */
+.alias-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.alias-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.alias-remove {
+  font-size: 0.8rem;
+  padding: 0.1rem 0.5rem;
+}
+
+/* ---------------------------------------------------------- feature 08: WhatsApp */
+
+.mark {
+  display: inline-block;
+  min-width: 1.2em;
+  padding: 0 0.25em;
+  border-radius: 999px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.mark-verified {
+  background: var(--success-bg);
+  color: var(--success-fg);
+}
+
+.mark-disputed {
+  background: var(--error-bg);
+  color: var(--error-fg);
+}
+
+.whatsapp-warning {
+  color: var(--mock-fg);
+  background: var(--mock-bg);
+  border-radius: 6px;
+  padding: 0.2rem 0.5rem;
+}
+
+.dispute-banner {
+  display: block;
+}
+
+.dispute-banner ul {
+  margin: 0.4rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.phone-thread {
+  list-style: none;
+  margin: 0;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.bubble {
+  max-width: 85%;
+  padding: 0.5rem 0.75rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+
+.bubble-out {
+  align-self: flex-start;
+  background: var(--real-bg);
+  color: var(--real-fg);
+}
+
+.bubble-in {
+  align-self: flex-end;
+  background: var(--pending-bg);
+  color: var(--pending-fg);
+}
+
+.bubble-head,
+.bubble-foot {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.bubble-body {
+  margin: 0.25rem 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.phone-reply {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }

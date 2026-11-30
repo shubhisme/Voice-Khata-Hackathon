@@ -1,0 +1,1722 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="bahi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>Voice Khata UI preview (static)</title>
+<style>
+/* =====================================================================================
+   CSS SECTION 1: theme tokens (copied from web/styles/themes.css, DESIGN.md section 2)
+   ===================================================================================== */
+html,
+html[data-theme="bahi"] {
+  --bg: #f6eedc; --surface: #fffbf0; --surface-2: #efe3c6; --border: #d9c9a3;
+  --text: #2a2420; --text-muted: #6b5d4a;
+  --primary: #7b1e2b; --on-primary: #ffffff;
+  --accent: #b8862b; --accent-text: #7a5712; --on-band-accent: #e5b65c;
+  --number-ink: #1f2a5a;
+  --success: #2e6b3a; --warning: #935800; --danger: #b3261e;
+  --radius: 4px; --shadow: none;
+  --font-heading: "Mukta", "Noto Sans Devanagari", "Noto Sans Gujarati", system-ui, sans-serif;
+  --font-body: "Mukta", "Noto Sans Devanagari", "Noto Sans Gujarati", system-ui, sans-serif;
+  --heading-weight: 700;
+  --card-top: 3px solid var(--primary);
+  --card-top-width: 3px;
+}
+html[data-theme="haldi"] {
+  --bg: #fff8e7; --surface: #ffffff; --surface-2: #fff0c9; --border: #f0dca8;
+  --text: #3a2a12; --text-muted: #7a6140;
+  --primary: #b34d00; --on-primary: #ffffff;
+  --accent: #f2b705; --accent-text: #7a5a00; --on-band-accent: #ffe08a;
+  --number-ink: #3a2a12;
+  --success: #1e7a46; --warning: #935800; --danger: #c0392b;
+  --radius: 16px; --shadow: 0 6px 18px rgba(217, 99, 15, 0.12);
+  --font-heading: "Poppins", "Noto Sans Devanagari", "Noto Sans Gujarati", system-ui, sans-serif;
+  --font-body: "Poppins", "Noto Sans Devanagari", "Noto Sans Gujarati", system-ui, sans-serif;
+  --heading-weight: 600;
+  --card-top: 6px dotted var(--accent);
+  --card-top-width: 6px;
+}
+html[data-theme="neel"] {
+  --bg: #f3f6fb; --surface: #ffffff; --surface-2: #e8eef8; --border: #d3dceb;
+  --text: #14213d; --text-muted: #52607a;
+  --primary: #2b3a8c; --on-primary: #ffffff;
+  --accent: #5b7f2b; --accent-text: #4a6a22; --on-band-accent: #c9e39b;
+  --number-ink: #14213d;
+  --success: #2e7d32; --warning: #a15c00; --danger: #c62828;
+  --radius: 10px; --shadow: 0 2px 10px rgba(20, 33, 61, 0.08);
+  --font-heading: "Hind", "Noto Sans Devanagari", "Noto Sans Gujarati", system-ui, sans-serif;
+  --font-body: "Hind", "Noto Sans Devanagari", "Noto Sans Gujarati", system-ui, sans-serif;
+  --heading-weight: 600;
+  --card-top: 3px solid var(--primary);
+  --card-top-width: 3px;
+}
+html {
+  --error-bg: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  --warn-bg: color-mix(in srgb, var(--warning) 14%, var(--surface));
+  --ok-bg: color-mix(in srgb, var(--success) 14%, var(--surface));
+  --strip-h: 40px;
+  color-scheme: light;
+}
+
+/* =====================================================================================
+   CSS SECTION 2: base, shell, shared components (mirrors web/styles/base.css)
+   ===================================================================================== */
+[hidden] { display: none !important; }
+html, body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font-family: var(--font-body); font-size: 16px; line-height: 24px;
+}
+html { min-width: 1280px; }
+body { padding-top: var(--strip-h); }
+html[data-theme="bahi"] body {
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 31px,
+    rgba(179, 38, 30, 0.1) 31px, rgba(179, 38, 30, 0.1) 32px);
+}
+*, *::before, *::after { box-sizing: border-box; }
+h1, h2, h3 { font-family: var(--font-heading); font-weight: var(--heading-weight); color: var(--text); margin: 0; }
+h1 { font-size: 28px; line-height: 36px; }
+h2 { font-size: 20px; line-height: 28px; }
+h3 { font-size: 18px; line-height: 26px; }
+a { color: var(--primary); }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; color: var(--number-ink); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.hint { color: var(--text-muted); font-size: 14px; line-height: 20px; font-weight: 400; }
+.muted { color: var(--text-muted); }
+.row { display: flex; align-items: center; gap: 12px; }
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.grow { flex: 1; }
+.page-stack > * + * { margin-top: 24px; }
+
+/* preview strip (always visible) */
+.pv-strip {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100; height: var(--strip-h);
+  min-width: 1280px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 0 16px; background: #1d1d1d; color: #ffffff; font-size: 14px; line-height: 20px;
+  border-bottom: 2px solid #ffd54a;
+}
+.pv-strip strong { color: #ffd54a; }
+.pv-strip .pv-links { display: flex; align-items: center; gap: 14px; }
+.pv-strip button.pv-link {
+  background: none; border: 0; color: #ffffff; font: inherit; text-decoration: underline; cursor: pointer; padding: 4px;
+}
+.pv-strip .theme-dot { border-color: #777; }
+.pv-strip .theme-dot[aria-pressed="true"] { border-color: #ffffff; box-shadow: 0 0 0 2px #1d1d1d; }
+.pv-footer { padding: 16px 32px 24px; text-align: center; color: var(--text-muted); font-size: 14px; }
+
+/* shell */
+.shell { display: grid; grid-template-columns: 240px 1fr; min-height: calc(100vh - var(--strip-h)); }
+.sidebar {
+  position: sticky; top: var(--strip-h); height: calc(100vh - var(--strip-h));
+  display: flex; flex-direction: column; background: var(--surface); border-right: 1px solid var(--border);
+}
+html[data-theme="neel"] .sidebar {
+  background-image: radial-gradient(circle at 7px 7px, rgba(43, 58, 140, 0.04) 2px, transparent 3px);
+  background-size: 14px 14px;
+}
+.sidebar-band {
+  background: var(--primary); color: var(--on-primary); padding: 16px 20px; display: flex;
+  align-items: center; gap: 10px; text-decoration: none; min-height: 64px;
+}
+html[data-theme="haldi"] .sidebar-band { border-bottom: 6px dotted var(--on-band-accent); }
+html[data-theme="neel"] .sidebar-band {
+  background-image: radial-gradient(circle at 6px 6px, rgba(255, 255, 255, 0.06) 2px, transparent 3px);
+  background-size: 14px 14px;
+}
+.sidebar-nav { display: grid; gap: 4px; padding: 16px 12px; flex: 1; align-content: start; }
+.nav-item {
+  display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; color: var(--text);
+  text-decoration: none; border-radius: var(--radius); border-left: 4px solid transparent; cursor: pointer;
+}
+.nav-item:hover { background: var(--surface-2); }
+.nav-item[aria-current="page"] { background: var(--surface-2); border-left-color: var(--primary); font-weight: 700; }
+.nav-item svg { flex: none; }
+.sidebar-foot { display: grid; gap: 10px; padding: 16px 20px; border-top: 1px solid var(--border); }
+.sidebar-shop { font-weight: 700; overflow-wrap: anywhere; }
+.sidebar-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.theme-dots { display: flex; gap: 8px; align-items: center; }
+.theme-dot {
+  width: 22px; height: 22px; min-height: 0; padding: 0; border-radius: 50%;
+  border: 2px solid var(--border); cursor: pointer;
+}
+.theme-dot[aria-pressed="true"] { border-color: var(--text); box-shadow: 0 0 0 2px var(--surface); }
+.theme-dot[data-theme-value="bahi"] { background: #7b1e2b; }
+.theme-dot[data-theme-value="haldi"] { background: #f2b705; }
+.theme-dot[data-theme-value="neel"] { background: #2b3a8c; }
+.main-col { min-width: 0; }
+.topbar {
+  height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 0 32px;
+  background: var(--surface); border-bottom: 1px solid var(--border);
+}
+html[data-theme="haldi"] .topbar { border-top: 6px dotted var(--accent); height: 70px; }
+.topbar-right { display: flex; align-items: center; gap: 16px; }
+.lang-chip {
+  min-height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: 999px;
+  background: var(--surface); color: var(--text); font: inherit; font-size: 14px; width: auto;
+}
+.content { max-width: 1120px; margin: 0 auto; padding: 24px 32px 48px; }
+
+/* buttons, cards, fields */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px;
+  border: 1px solid var(--primary); border-radius: var(--radius); background: var(--primary);
+  color: var(--on-primary); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+.btn:disabled { opacity: 0.55; cursor: default; }
+.btn-secondary { background: transparent; color: var(--primary); }
+.btn-ghost { background: transparent; border-color: transparent; color: var(--primary); }
+.btn-ghost:hover, .btn-secondary:hover:not(:disabled) { background: var(--surface-2); }
+.btn-block { width: 100%; }
+.card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 24px; border-top: var(--card-top);
+}
+.field { display: grid; gap: 6px; font-weight: 600; }
+.input, .field input, .field select, .field textarea {
+  width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--border);
+  border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; font-weight: 400;
+}
+.input[aria-invalid="true"], .field input[aria-invalid="true"] { border-color: var(--danger); }
+.field-error { color: var(--danger); font-size: 14px; line-height: 20px; font-weight: 400; min-height: 0; }
+.field-error:empty { display: none; }
+.form-stack { display: grid; gap: 16px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 10px; border-radius: 999px;
+  font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; background: var(--surface-2); color: var(--text);
+  border: 0; font-family: inherit;
+}
+.chip-danger { background: var(--danger); color: #fff; }
+.chip-success { background: var(--success); color: #fff; }
+.chip-warning { background: var(--warning); color: #fff; }
+.chip-neutral { background: var(--surface-2); color: var(--text-muted); }
+.chip-simulated { border: 1px dashed var(--text-muted); background: transparent; color: var(--text-muted); }
+button.chip { cursor: pointer; }
+.stat-card .stat-label { color: var(--text-muted); font-size: 14px; line-height: 20px; }
+.stat-card .stat-num { font-size: 40px; line-height: 44px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--number-ink); }
+.stat-card .stat-sub { color: var(--text-muted); font-size: 14px; line-height: 20px; }
+html[data-theme="haldi"] .stat-card .stat-num {
+  display: inline-block; background: linear-gradient(transparent 58%, var(--accent) 58%); padding: 0 6px; border-radius: 6px;
+}
+.table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.table th { position: sticky; top: 0; background: var(--surface-2); color: var(--text-muted); font-size: 14px; }
+.table td, .table th { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.table td.amount, .table th.amount { text-align: right; }
+html:not([data-theme="bahi"]) .table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--surface-2) 45%, var(--surface)); }
+.toast {
+  position: fixed; right: 24px; bottom: 24px; z-index: 120; padding: 12px 18px; border-radius: var(--radius);
+  background: var(--text); color: var(--surface); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+.empty-state { display: grid; justify-items: center; gap: 12px; padding: 32px 16px; text-align: center; color: var(--text-muted); }
+.logo-wordmark { display: inline-flex; align-items: baseline; gap: 0.15em; font-family: var(--font-heading); font-weight: 700; line-height: 1; }
+.logo-wordmark .wm-voice { color: var(--text); }
+.logo-wordmark .wm-khata { color: var(--primary); }
+.logo-wordmark-band .wm-voice { color: var(--on-primary); }
+.logo-wordmark-band .wm-khata { color: var(--on-band-accent); }
+
+/* tabs */
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); }
+.tab {
+  background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 16px; font: inherit;
+  color: var(--text-muted); cursor: pointer; min-height: 44px;
+}
+.tab[aria-selected="true"] { color: var(--text); font-weight: 700; border-bottom-color: var(--primary); }
+
+/* =====================================================================================
+   CSS SECTION 3: auth screens
+   ===================================================================================== */
+.auth { display: grid; grid-template-columns: 55fr 45fr; min-height: calc(100vh - var(--strip-h)); }
+.auth-brand {
+  background: var(--primary); color: var(--on-primary); padding: 56px 64px; display: flex; flex-direction: column; gap: 28px;
+  justify-content: center;
+}
+html[data-theme="neel"] .auth-brand {
+  background-image: radial-gradient(circle at 7px 7px, rgba(255, 255, 255, 0.06) 2px, transparent 3px);
+  background-size: 14px 14px;
+}
+html[data-theme="haldi"] .auth-brand { border-right: 6px dotted var(--on-band-accent); }
+.auth-brand .tagline { font-family: var(--font-heading); font-size: 32px; line-height: 40px; font-weight: 700; color: var(--on-primary); }
+.auth-brand ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 18px; }
+.auth-brand li::before { content: "\2713"; color: var(--on-band-accent); font-weight: 700; margin-right: 10px; }
+.auth-illus { margin-top: 12px; display: flex; align-items: center; gap: 20px; }
+.auth-form-wrap { display: flex; align-items: center; justify-content: center; padding: 32px; }
+.auth-card { width: 100%; max-width: 440px; }
+.auth-tabs { margin-bottom: 20px; }
+.step-ind { font-weight: 700; color: var(--accent-text); font-size: 14px; }
+.demo-box { margin-top: 20px; padding-top: 16px; border-top: 1px dashed var(--border); display: grid; gap: 10px; }
+.lang-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.lang-card {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border);
+  border-radius: var(--radius); background: var(--surface); cursor: pointer; font-weight: 600; min-height: 44px;
+}
+.lang-card input { width: auto; min-height: 0; accent-color: var(--primary); }
+.lang-card.on { border-color: var(--primary); background: var(--surface-2); }
+.legend-label { font-weight: 600; margin-bottom: 6px; }
+
+/* =====================================================================================
+   CSS SECTION 4: dashboard
+   ===================================================================================== */
+.dash-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.greet-line { font-family: var(--font-heading); font-weight: var(--heading-weight); font-size: 24px; line-height: 32px; }
+.pv-ctl { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-muted); }
+.pv-ctl input { width: auto; min-height: 0; accent-color: var(--primary); }
+.warn-strip {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px;
+  background: var(--warn-bg); border: 1px solid var(--warning); border-left-width: 6px; border-radius: var(--radius);
+  color: var(--text);
+}
+.warn-strip .warn-title { color: var(--warning); font-weight: 700; }
+.stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
+.dash-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+.dash-grid .col > * + * { margin-top: 24px; }
+.remind-row { padding: 12px 0; border-bottom: 1px solid var(--border); display: grid; gap: 6px; }
+.remind-row:last-child { border-bottom: 0; }
+.remind-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.remind-name { font-weight: 700; }
+.chart-legend { display: flex; gap: 20px; font-size: 14px; margin: 8px 0 4px; flex-wrap: wrap; }
+.chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.chart-wrap svg { width: 100%; height: auto; display: block; }
+.ax text { fill: var(--text-muted); font-size: 14px; font-family: var(--font-body); }
+.ax line.grid { stroke: var(--border); stroke-width: 1; }
+.ax line.axis { stroke: var(--text-muted); stroke-width: 1; }
+.act-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.act-row:last-child { border-bottom: 0; }
+.act-icon { width: 24px; text-align: center; font-weight: 700; }
+.act-ok { color: var(--success); }
+.act-pend { color: var(--text-muted); }
+.act-bad { color: var(--warning); }
+
+/* =====================================================================================
+   CSS SECTION 5: khata
+   ===================================================================================== */
+.khata-grid { display: grid; grid-template-columns: 1fr 320px; gap: 24px; align-items: start; }
+.khata-main > * + * { margin-top: 24px; }
+.help-col { position: sticky; top: calc(var(--strip-h) + 88px); display: grid; gap: 24px; }
+#cmd {
+  width: 100%; min-height: 120px; padding: 12px 16px; font: inherit; font-size: 28px; line-height: 40px;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); resize: vertical;
+}
+.cmd-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.wispr-bar { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--text-muted); font-size: 14px; }
+.result-list > * + * { margin-top: 16px; }
+.result { display: grid; gap: 10px; }
+.entry-card .echo { color: var(--text-muted); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.entry-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.entry-name { font-size: 22px; line-height: 30px; }
+.hero-amt { font-size: 56px; line-height: 60px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--number-ink); }
+html[data-theme="haldi"] .hero-amt { display: inline-block; background: var(--accent); padding: 0 14px; border-radius: var(--radius); justify-self: start; }
+html[data-theme="bahi"] .entry-card {
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 31px, rgba(179, 38, 30, 0.1) 31px, rgba(179, 38, 30, 0.1) 32px);
+}
+html[data-theme="neel"] .entry-card .tick { color: var(--accent-text); }
+.entry-card .tick { font-weight: 700; color: var(--success); }
+.limit-banner {
+  background: var(--warning); color: #ffffff; padding: 10px 14px; border-radius: var(--radius); font-weight: 700;
+}
+.skeleton .bar { height: 16px; border-radius: 4px; background: var(--surface-2); margin-top: 10px; }
+.skeleton .bar.w1 { width: 60%; } .skeleton .bar.w2 { width: 35%; height: 44px; } .skeleton .bar.w3 { width: 80%; }
+.err-card { border-top-color: var(--danger); }
+.err-title { color: var(--danger); font-weight: 700; font-size: 20px; }
+.struck { text-decoration: line-through; color: var(--text-muted); }
+.chips-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.mini-list { display: grid; gap: 6px; font-size: 16px; }
+.mini-list .mini-row { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dashed var(--border); padding-bottom: 4px; }
+.sum-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.sum-grid .s-lab { font-size: 14px; color: var(--text-muted); }
+.sum-grid .s-num { font-size: 24px; line-height: 32px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--number-ink); }
+.help-steps { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+.say-list { display: grid; gap: 6px; margin-top: 10px; }
+.say-item {
+  text-align: left; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px;
+  font: inherit; font-size: 14px; line-height: 20px; color: var(--text); cursor: pointer; min-height: 44px;
+}
+.say-item:hover { border-color: var(--primary); }
+.kbd { border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 6px; background: var(--surface); font-size: 14px; }
+
+/* =====================================================================================
+   CSS SECTION 6: records
+   ===================================================================================== */
+.filters { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.filters .input, .filters select { width: auto; min-width: 140px; min-height: 40px; }
+.turn-day { margin: 20px 0 8px; font-weight: 700; color: var(--text-muted); font-size: 14px; }
+.turn { display: grid; gap: 8px; margin-bottom: 14px; }
+.bubble { max-width: 70%; padding: 10px 14px; border-radius: var(--radius); border: 1px solid var(--border); overflow-wrap: anywhere; }
+.bubble-user { justify-self: end; background: var(--surface-2); }
+.bubble-bot { justify-self: start; background: var(--surface); }
+.bubble .b-time { display: block; font-size: 14px; line-height: 20px; color: var(--text-muted); }
+.cust-grid { display: grid; grid-template-columns: 300px 1fr; gap: 24px; align-items: start; }
+.cust-list { padding: 16px; display: grid; gap: 8px; }
+.cust-row {
+  display: grid; gap: 4px; text-align: left; width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+  border-radius: var(--radius); background: var(--surface); font: inherit; color: var(--text); cursor: pointer;
+}
+.cust-row[aria-pressed="true"] { border-color: var(--primary); background: var(--surface-2); }
+.cust-row .cr-top { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; }
+.cust-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.cust-head .big-bal { font-size: 40px; line-height: 44px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--number-ink); }
+.ledger-wrap { position: relative; margin-top: 16px; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+html[data-theme="bahi"] .ledger-wrap::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 56px; width: 1px; background: rgba(179, 38, 30, 0.45); z-index: 1;
+}
+html[data-theme="bahi"] .ledger th:first-child, html[data-theme="bahi"] .ledger td:first-child { padding-left: 68px; }
+html[data-theme="bahi"] .ledger { background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 39px, rgba(179, 38, 30, 0.1) 39px, rgba(179, 38, 30, 0.1) 40px); }
+html[data-theme="bahi"] .ledger td { border-bottom-color: rgba(179, 38, 30, 0.18); }
+.ledger tr.reversed td { text-decoration: line-through; color: var(--text-muted); }
+.ledger tr.reversed td.keep { text-decoration: none; }
+.ledger tr.hl td { background: var(--warn-bg); }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--primary); font: inherit; text-decoration: underline; cursor: pointer; }
+.sub-panel { padding-top: 16px; }
+.wa-thread { display: grid; gap: 12px; }
+.wa-msg { display: grid; gap: 6px; max-width: 75%; }
+.wa-msg.out { justify-self: end; }
+.wa-msg.in { justify-self: start; }
+.wa-msg .wa-body { padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); overflow-wrap: anywhere; }
+.wa-msg.in .wa-body { background: var(--surface); }
+.wa-reply { margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--border); display: grid; gap: 10px; }
+.alias-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); }
+
+/* settings */
+.settings-card { max-width: 640px; }
+
+/* ruled-paper helper for the reversed link */
+@media print { .pv-strip { position: static; } }
+</style>
+</head>
+<body>
+
+<!-- =====================================================================================
+     HTML SECTION 0: preview strip, icon sprite
+     ===================================================================================== -->
+<div class="pv-strip" role="note">
+  <div><strong>Static preview with sample data.</strong> Not the app: no backend, no AI, nothing is saved.</div>
+  <div class="pv-links">
+    <span>Auth screens:</span>
+    <button type="button" class="pv-link" data-go="login">Sign in</button>
+    <button type="button" class="pv-link" data-go="signup">Sign up</button>
+    <span class="theme-dots" role="group" aria-label="Theme">
+      <button type="button" class="theme-dot" data-theme-value="bahi" aria-pressed="true" aria-label="Bahi-Khata theme" title="Bahi-Khata"></button>
+      <button type="button" class="theme-dot" data-theme-value="haldi" aria-pressed="false" aria-label="Haldi-Kesar theme" title="Haldi-Kesar"></button>
+      <button type="button" class="theme-dot" data-theme-value="neel" aria-pressed="false" aria-label="Neel-Mehendi theme" title="Neel-Mehendi"></button>
+    </span>
+  </div>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- logo mark, copied from web/components/Logo.tsx (plain and band variants) -->
+    <symbol id="logo-plain" viewBox="0 0 48 48">
+      <rect x="1" y="1" width="46" height="46" rx="11" style="fill:var(--primary)"/>
+      <path d="M8 18 L24 22 L24 41 L8 37 Z" style="fill:var(--on-primary)" opacity="0.92"/>
+      <path d="M40 18 L24 22 L24 41 L40 37 Z" style="fill:var(--on-primary)"/>
+      <path d="M12 25 L21 27.2 M12 29.5 L21 31.7 M27 27.2 L36 25 M27 31.7 L36 29.5" style="stroke:var(--primary)" stroke-width="1.4" stroke-linecap="round" opacity="0.55" fill="none"/>
+      <line x1="24" y1="22" x2="24" y2="41" style="stroke:var(--primary)" stroke-width="1.2" opacity="0.5"/>
+      <rect x="20.5" y="5" width="7" height="13" rx="3.5" style="fill:var(--accent)"/>
+      <path d="M17.5 14.5 a6.5 6.5 0 0 0 13 0" fill="none" style="stroke:var(--accent)" stroke-width="1.8" stroke-linecap="round"/>
+      <line x1="24" y1="21" x2="24" y2="23.5" style="stroke:var(--accent)" stroke-width="1.8" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="logo-band" viewBox="0 0 48 48">
+      <rect x="1" y="1" width="46" height="46" rx="11" style="fill:var(--on-primary)"/>
+      <path d="M8 18 L24 22 L24 41 L8 37 Z" style="fill:var(--primary)" opacity="0.92"/>
+      <path d="M40 18 L24 22 L24 41 L40 37 Z" style="fill:var(--primary)"/>
+      <path d="M12 25 L21 27.2 M12 29.5 L21 31.7 M27 27.2 L36 25 M27 31.7 L36 29.5" style="stroke:var(--on-primary)" stroke-width="1.4" stroke-linecap="round" opacity="0.55" fill="none"/>
+      <line x1="24" y1="22" x2="24" y2="41" style="stroke:var(--on-primary)" stroke-width="1.2" opacity="0.5"/>
+      <rect x="20.5" y="5" width="7" height="13" rx="3.5" style="fill:var(--accent)"/>
+      <path d="M17.5 14.5 a6.5 6.5 0 0 0 13 0" fill="none" style="stroke:var(--accent)" stroke-width="1.8" stroke-linecap="round"/>
+      <line x1="24" y1="21" x2="24" y2="23.5" style="stroke:var(--accent)" stroke-width="1.8" stroke-linecap="round"/>
+    </symbol>
+    <!-- simple stroke icons (24px grid) -->
+    <symbol id="i-dash" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></g></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></g></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 8h6"/></g></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></g></symbol>
+    <symbol id="i-status" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></g></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4M16 17l5-5-5-5M21 12H9"/></g></symbol>
+    <symbol id="i-ledger" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="8" width="44" height="48" rx="4"/><path d="M20 20h24M20 30h24M20 40h14"/></g></symbol>
+  </defs>
+</svg>
+
+<!-- =====================================================================================
+     HTML SECTION 1: Sign in
+     ===================================================================================== -->
+<section id="screen-login" class="auth" hidden aria-label="Sign in">
+  <div class="auth-brand">
+    <div class="row" style="gap:14px">
+      <svg width="56" height="56" aria-hidden="true"><use href="#logo-band"/></svg>
+      <span class="logo-wordmark logo-wordmark-band" style="font-size:40px"><span class="wm-voice">Voice</span><span class="wm-khata" lang="hi">खाता</span></span>
+    </div>
+    <div class="tagline" lang="hi">बोलिए, हिसाब अपने आप</div>
+    <ul>
+      <li>Bolkar udhaar likhein</li>
+      <li>Customer ko WhatsApp confirm</li>
+      <li>Yaad dilana aur UPI link</li>
+    </ul>
+    <div class="auth-illus" aria-hidden="true">
+      <svg width="120" height="120" style="color:var(--on-band-accent)"><use href="#i-ledger"/></svg>
+      <svg width="72" height="72" style="color:var(--on-band-accent)"><use href="#i-mic"/></svg>
+    </div>
+  </div>
+  <div class="auth-form-wrap">
+    <div class="card auth-card">
+      <div class="tabs auth-tabs" role="tablist">
+        <button type="button" class="tab" role="tab" aria-selected="true" data-go="login">Sign in</button>
+        <button type="button" class="tab" role="tab" aria-selected="false" data-go="signup">Sign up</button>
+      </div>
+      <form class="form-stack" id="form-login" novalidate>
+        <label class="field">Email
+          <input type="email" id="li-email" autocomplete="off" placeholder="aap@example.com">
+          <span class="field-error" id="li-email-err" role="alert"></span>
+        </label>
+        <label class="field">Password
+          <input type="password" id="li-pass" autocomplete="off">
+          <span class="field-error" id="li-pass-err" role="alert"></span>
+        </label>
+        <button type="submit" class="btn btn-block" data-act="signin">Andar aayein</button>
+        <a href="#" data-go="signup">Naya khata kholein &rarr;</a>
+      </form>
+      <div class="demo-box">
+        <div class="hint">Demo dukaan (judges). Preview: ye sirf sample fields bharte hain.</div>
+        <button type="button" class="btn btn-secondary" data-act="demo-sharma">Sharma General Store &middot; Hinglish</button>
+        <button type="button" class="btn btn-secondary" data-act="demo-patil">Patil Kirana &middot; Marathi</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================================
+     HTML SECTION 2: Sign up (two steps)
+     ===================================================================================== -->
+<section id="screen-signup" class="auth" hidden aria-label="Sign up">
+  <div class="auth-brand">
+    <div class="row" style="gap:14px">
+      <svg width="56" height="56" aria-hidden="true"><use href="#logo-band"/></svg>
+      <span class="logo-wordmark logo-wordmark-band" style="font-size:40px"><span class="wm-voice">Voice</span><span class="wm-khata" lang="hi">खाता</span></span>
+    </div>
+    <div class="tagline" lang="hi">बोलिए, हिसाब अपने आप</div>
+    <ul>
+      <li>Bolkar udhaar likhein</li>
+      <li>Customer ko WhatsApp confirm</li>
+      <li>Yaad dilana aur UPI link</li>
+    </ul>
+  </div>
+  <div class="auth-form-wrap">
+    <div class="card auth-card">
+      <div class="tabs auth-tabs" role="tablist">
+        <button type="button" class="tab" role="tab" aria-selected="false" data-go="login">Sign in</button>
+        <button type="button" class="tab" role="tab" aria-selected="true" data-go="signup">Sign up</button>
+      </div>
+      <div class="row-between" style="margin-bottom:12px">
+        <h2 id="su-heading">Account</h2>
+        <span class="step-ind" id="su-step-ind" aria-live="polite">1 / 2</span>
+      </div>
+
+      <form class="form-stack" id="su-step1" novalidate>
+        <label class="field">Email
+          <input type="email" id="su-email" autocomplete="off" placeholder="aap@example.com">
+          <span class="field-error" id="su-email-err" role="alert"></span>
+        </label>
+        <label class="field">Password
+          <input type="password" id="su-pass" autocomplete="off" placeholder="8 ya zyada akshar">
+          <span class="field-error" id="su-pass-err" role="alert"></span>
+        </label>
+        <label class="field">Password dobara
+          <input type="password" id="su-pass2" autocomplete="off">
+          <span class="field-error" id="su-pass2-err" role="alert"></span>
+        </label>
+        <button type="submit" class="btn btn-block" data-act="su-next">Aage badhein</button>
+      </form>
+
+      <form class="form-stack" id="su-step2" novalidate hidden>
+        <label class="field">Owner ka naam
+          <input type="text" id="su-owner" placeholder="Ramesh Sharma">
+          <span class="field-error" id="su-owner-err" role="alert"></span>
+        </label>
+        <label class="field">Dukaan ka naam
+          <input type="text" id="su-shop" placeholder="Sharma General Store">
+          <span class="field-error" id="su-shop-err" role="alert"></span>
+        </label>
+        <div>
+          <div class="legend-label">Sandesh ki bhasha</div>
+          <div class="lang-cards" id="su-lang-cards">
+            <label class="lang-card on"><input type="radio" name="su-lang" value="hindi" checked> <span lang="hi">हिन्दी</span></label>
+            <label class="lang-card"><input type="radio" name="su-lang" value="hinglish"> <span>Hinglish</span></label>
+            <label class="lang-card"><input type="radio" name="su-lang" value="marathi"> <span lang="mr">मराठी</span></label>
+            <label class="lang-card"><input type="radio" name="su-lang" value="gujarati"> <span lang="gu">ગુજરાતી</span></label>
+          </div>
+        </div>
+        <label class="field">UPI ID (optional)
+          <input type="text" id="su-upi" placeholder="dukaan@upi">
+        </label>
+        <div><button type="button" class="linkbtn" data-act="su-skip-upi">Baad mein dalunga</button></div>
+        <label class="field">Default credit limit (optional)
+          <input type="text" id="su-limit" value="2000" inputmode="numeric">
+          <span class="hint">Default <span data-inr="2000"></span></span>
+        </label>
+        <div class="row">
+          <button type="button" class="btn btn-secondary" data-act="su-back">Peeche</button>
+          <button type="submit" class="btn grow" data-act="su-finish">Khata shuru karein</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================================
+     HTML SECTION 3: the shell (sidebar, header) and the four app screens
+     ===================================================================================== -->
+<div id="shell" class="shell" hidden>
+  <aside class="sidebar">
+    <a href="#" class="sidebar-band" data-go="dashboard" title="बोलिए, हिसाब अपने आप" aria-label="Voice खाता">
+      <svg width="36" height="36" aria-hidden="true"><use href="#logo-band"/></svg>
+      <span class="logo-wordmark logo-wordmark-band" style="font-size:24px"><span class="wm-voice">Voice</span><span class="wm-khata" lang="hi">खाता</span></span>
+    </a>
+    <nav class="sidebar-nav" aria-label="Main">
+      <a href="#" class="nav-item" data-go="dashboard" data-nav="dashboard"><svg width="20" height="20" aria-hidden="true"><use href="#i-dash"/></svg><span data-i18n="nav.dashboard"></span></a>
+      <a href="#" class="nav-item" data-go="khata" data-nav="khata"><svg width="20" height="20" aria-hidden="true"><use href="#i-mic"/></svg><span data-i18n="nav.khata"></span></a>
+      <a href="#" class="nav-item" data-go="records" data-nav="records"><svg width="20" height="20" aria-hidden="true"><use href="#i-book"/></svg><span data-i18n="nav.records"></span></a>
+      <a href="#" class="nav-item" data-go="settings" data-nav="settings"><svg width="20" height="20" aria-hidden="true"><use href="#i-gear"/></svg><span data-i18n="nav.settings"></span></a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="sidebar-shop" id="sidebar-shop">Sharma General Store</div>
+      <div class="sidebar-row">
+        <span class="theme-dots" role="group" aria-label="Theme">
+          <button type="button" class="theme-dot" data-theme-value="bahi" aria-pressed="true" aria-label="Bahi-Khata theme" title="Bahi-Khata"></button>
+          <button type="button" class="theme-dot" data-theme-value="haldi" aria-pressed="false" aria-label="Haldi-Kesar theme" title="Haldi-Kesar"></button>
+          <button type="button" class="theme-dot" data-theme-value="neel" aria-pressed="false" aria-label="Neel-Mehendi theme" title="Neel-Mehendi"></button>
+        </span>
+        <a href="#" class="nav-item" data-act="status" style="min-height:32px;padding:0 6px"><svg width="16" height="16" aria-hidden="true"><use href="#i-status"/></svg><span>Status</span></a>
+      </div>
+      <button type="button" class="btn btn-secondary" data-act="logout"><svg width="16" height="16" aria-hidden="true"><use href="#i-logout"/></svg>Logout</button>
+    </div>
+  </aside>
+
+  <div class="main-col">
+    <header class="topbar">
+      <h1 id="page-title" data-i18n="nav.dashboard"></h1>
+      <div class="topbar-right">
+        <label class="sr-only" for="ui-lang">UI language</label>
+        <select id="ui-lang" class="lang-chip">
+          <option value="hindi">हिन्दी</option>
+          <option value="hinglish" selected>Hinglish</option>
+          <option value="marathi">मराठी</option>
+          <option value="gujarati">ગુજરાતી</option>
+        </select>
+        <span id="greeting" data-i18n="shell.greeting"></span>
+      </div>
+    </header>
+
+    <main class="content" id="main">
+
+      <!-- ===== Dashboard ===== -->
+      <section id="screen-dashboard" class="page-stack" hidden>
+        <div class="dash-head">
+          <div>
+            <div class="greet-line"><span data-i18n="shell.greeting"></span></div>
+            <div class="hint">Sunday, 30 Nov</div>
+            <label class="pv-ctl" style="margin-top:6px"><input type="checkbox" id="empty-toggle"> Preview: naya dukaan (empty state) dikhao</label>
+          </div>
+          <button type="button" class="btn" data-go="khata"><svg width="18" height="18" aria-hidden="true"><use href="#i-mic"/></svg><span data-i18n="cta.speak"></span></button>
+        </div>
+
+        <div id="dash-full" class="page-stack">
+          <div class="warn-strip" role="alert">
+            <div><span class="warn-title">&#9873; Galat hai:</span> Gupta ji ne <span class="num" data-inr="80"></span> ko galat bataya.</div>
+            <button type="button" class="btn btn-secondary" data-cust="gupta" data-sub="wa">WhatsApp dekhein</button>
+          </div>
+
+          <div class="stat-grid">
+            <div class="card stat-card"><div class="stat-label">Kul baaki</div><div class="stat-num" data-inr="48200"></div></div>
+            <div class="card stat-card"><div class="stat-label">Aaj wapas</div><div class="stat-num" data-inr="3100"></div></div>
+            <div class="card stat-card"><div class="stat-label">Late (overdue)</div><div class="stat-num" data-inr="12400"></div><div class="stat-sub">7 customers</div></div>
+            <div class="card stat-card"><div class="stat-label">Risky customers</div><div class="stat-num">3</div></div>
+          </div>
+
+          <div class="dash-grid">
+            <div class="col">
+              <div class="card">
+                <h2>Aaj kisko yaad dilana hai</h2>
+                <div style="margin-top:8px">
+                  <div class="remind-row">
+                    <div class="remind-top"><span class="remind-name">Verma ji</span><span class="chip chip-danger">&#9650; Risky</span></div>
+                    <div class="row"><span class="num" data-inr="1200"></span><span class="hint">4 din late</span></div>
+                    <div><button type="button" class="btn btn-ghost" data-go="khata" data-fill="Verma ji ko yaad dilao">Khata mein bolein</button></div>
+                  </div>
+                  <div class="remind-row">
+                    <div class="remind-top"><span class="remind-name">Mehta bhai</span><span class="chip chip-danger">&#9650; Risky</span></div>
+                    <div class="row"><span class="num" data-inr="2350"></span><span class="hint">6 din late</span></div>
+                    <div><button type="button" class="btn btn-ghost" data-go="khata" data-fill="Mehta bhai ko yaad dilao">Khata mein bolein</button></div>
+                  </div>
+                  <div class="remind-row">
+                    <div class="remind-top"><span class="remind-name">Gupta ji</span><span class="chip chip-warning">! Watch</span></div>
+                    <div class="row"><span class="num" data-inr="800"></span><span class="hint">2 din late</span></div>
+                    <div><button type="button" class="btn btn-ghost" data-go="khata" data-fill="Gupta ji ko yaad dilao">Khata mein bolein</button></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="col">
+              <div class="card">
+                <h2>Pichhle 30 din</h2>
+                <div class="chart-legend" aria-hidden="true">
+                  <span><svg width="28" height="10"><line x1="0" y1="5" x2="28" y2="5" style="stroke:var(--danger)" stroke-width="3"/></svg> Udhaar diya</span>
+                  <span><svg width="28" height="10"><line x1="0" y1="5" x2="28" y2="5" style="stroke:var(--success)" stroke-width="3" stroke-dasharray="6 4"/></svg> Payment mila</span>
+                </div>
+                <div class="chart-wrap" id="chart"></div>
+              </div>
+              <div class="card">
+                <h2>Abhi ki activity</h2>
+                <div id="activity" style="margin-top:8px"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="dash-empty" class="card" hidden>
+          <div class="empty-state">
+            <svg width="64" height="64" aria-hidden="true" style="color:var(--text-muted)"><use href="#i-ledger"/></svg>
+            <div>Abhi koi udhaar nahi. Khata page par boliye: 'Sharma ji ke 450 udhaar'.</div>
+            <button type="button" class="btn" data-go="khata">Khata par jayein</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Khata ===== -->
+      <section id="screen-khata" hidden>
+        <div class="khata-grid">
+          <div class="khata-main">
+            <div class="card">
+              <h2 style="margin-bottom:12px">Boliye, main likh leta hoon</h2>
+              <label class="sr-only" for="cmd">Command box</label>
+              <textarea id="cmd" rows="3" autofocus spellcheck="false" placeholder="Sharma ji ke 450 udhaar, kal denge"></textarea>
+              <div class="wispr-bar">
+                <svg width="18" height="18" aria-hidden="true"><use href="#i-mic"/></svg>
+                <span>Wispr Flow ka shortcut dabaiye aur boliye. Text apne aap yahan aa jayega. <span class="kbd">your Wispr Flow shortcut</span></span>
+              </div>
+              <div class="cmd-actions">
+                <button type="button" class="btn" id="btn-submit" data-act="khata-submit"><span data-i18n="cta.submit"></span> <span aria-hidden="true">&#8629;</span></button>
+                <button type="button" class="btn btn-secondary" disabled title="Mic: preview mein band hai (stt mock)">Mic (optional)</button>
+              </div>
+              <div class="hint" style="margin-top:12px">Preview: sirf daayein taraf ke example vakya chalte hain (naye dukaan ka sample data). Kuch aur likhenge to error card dikhega. Enter bhejta hai, Shift+Enter nayi line, Esc saaf karta hai.</div>
+            </div>
+            <div class="result-list" id="results" aria-live="polite"></div>
+          </div>
+
+          <aside class="help-col">
+            <div class="card">
+              <h2 data-i18n="input.help"></h2>
+              <ol class="help-steps">
+                <li>Wispr Flow dabaiye <span class="kbd">Fn</span></li>
+                <li>Bolkar chhodiye, text box mein aayega</li>
+                <li>Enter dabaiye</li>
+              </ol>
+            </div>
+            <div class="card">
+              <h2>Ye bol sakte hain</h2>
+              <div class="tabs" role="tablist" style="margin-top:8px">
+                <button type="button" class="tab" role="tab" data-tab-group="say" data-tab="likhna" aria-selected="true">Likhna</button>
+                <button type="button" class="tab" role="tab" data-tab-group="say" data-tab="poochna" aria-selected="false">Poochna</button>
+                <button type="button" class="tab" role="tab" data-tab-group="say" data-tab="sudhaar" aria-selected="false">Sudhaar</button>
+              </div>
+              <div data-panel-group="say" data-panel="likhna" class="say-list">
+                <button type="button" class="say-item" data-fill="Sharma ji ke 450 udhaar, kal denge">Sharma ji ke 450 udhaar, kal denge</button>
+                <button type="button" class="say-item" data-fill="Gupta ji ne 300 diye">Gupta ji ne 300 diye</button>
+                <button type="button" class="say-item" data-fill="Mehta bhai ko 600 udhaar">Mehta bhai ko 600 udhaar</button>
+                <button type="button" class="say-item" data-fill="Sharma ko 200 udhaar">Sharma ko 200 udhaar</button>
+              </div>
+              <div data-panel-group="say" data-panel="poochna" class="say-list" hidden>
+                <button type="button" class="say-item" data-fill="Sharma ji ka kitna baaki hai?">Sharma ji ka kitna baaki hai?</button>
+                <button type="button" class="say-item" data-fill="Aaj ka hisaab batao">Aaj ka hisaab batao</button>
+              </div>
+              <div data-panel-group="say" data-panel="sudhaar" class="say-list" hidden>
+                <button type="button" class="say-item" data-fill="Sharma ji ka last entry wapas lo">Sharma ji ka last entry wapas lo</button>
+              </div>
+              <div class="hint" style="margin-top:8px">Example par click karein: box mein bhar jata hai, bhejta nahi.</div>
+            </div>
+            <div class="card">
+              <h2>Purani baatein kahan?</h2>
+              <p class="hint" style="margin:6px 0 12px">Pichhle entries aur baatcheet Purane Records mein hain.</p>
+              <button type="button" class="btn btn-secondary" data-go="records">Purane Records mein jayein</button>
+            </div>
+            <div class="card">
+              <h2>Aaj ke entries</h2>
+              <div class="num" style="font-size:28px;font-weight:700">1</div>
+              <div class="mini-list" style="margin-top:8px">
+                <div class="mini-row"><span>Sharma ji</span><span class="num" data-inr="450"></span></div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ===== Purane Records ===== -->
+      <section id="screen-records" class="page-stack" hidden>
+        <div class="hint">Kuch badalna ho to Khata page par bolein.</div>
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab" role="tab" data-tab-group="rec" data-tab="baat" aria-selected="true">Baatcheet</button>
+          <button type="button" class="tab" role="tab" data-tab-group="rec" data-tab="khata" aria-selected="false">Customer khata</button>
+        </div>
+
+        <div data-panel-group="rec" data-panel="baat">
+          <div class="filters">
+            <input type="search" class="input" id="f-search" placeholder="Search (raw text)" aria-label="Search">
+            <select id="f-day" aria-label="Date">
+              <option value="">Date: sab</option><option value="Aaj">Aaj</option><option value="Kal">Kal</option><option value="25 Nov">25 Nov</option>
+            </select>
+            <select id="f-cust" aria-label="Customer">
+              <option value="">Customer: sab</option><option value="sharma">Sharma ji</option><option value="verma">Verma ji</option><option value="gupta">Gupta ji</option><option value="mehta">Mehta bhai</option>
+            </select>
+            <select id="f-type" aria-label="Type">
+              <option value="">Type: sab</option><option value="udhaar">Udhaar</option><option value="payment">Payment</option><option value="query">Query</option><option value="reminder">Reminder</option><option value="undo">Sudhaar</option>
+            </select>
+          </div>
+          <div id="turns"></div>
+          <div class="empty-state" id="turns-empty" hidden>Abhi koi record nahi. Khata page par pehla entry boliye.</div>
+        </div>
+
+        <div data-panel-group="rec" data-panel="khata" hidden>
+          <div class="cust-grid">
+            <div class="card cust-list">
+              <input type="search" class="input" id="cust-search" placeholder="Search customer" aria-label="Search customer">
+              <div id="cust-rows" style="display:grid;gap:8px"></div>
+            </div>
+            <div class="card">
+              <div id="cust-head"></div>
+              <div class="ledger-wrap">
+                <table class="table ledger">
+                  <thead><tr><th>Tarikh</th><th>Vivaran</th><th class="amount">Udhaar</th><th class="amount">Jama</th><th class="amount">Baaki</th><th>Verified</th></tr></thead>
+                  <tbody id="ledger-body"></tbody>
+                </table>
+              </div>
+              <div class="tabs" role="tablist" style="margin-top:20px">
+                <button type="button" class="tab" role="tab" data-tab-group="csub" data-tab="wa" aria-selected="true">WhatsApp</button>
+                <button type="button" class="tab" role="tab" data-tab-group="csub" data-tab="rem" aria-selected="false">Reminders</button>
+                <button type="button" class="tab" role="tab" data-tab-group="csub" data-tab="naam" aria-selected="false">Naam</button>
+              </div>
+              <div class="sub-panel" data-panel-group="csub" data-panel="wa">
+                <div class="wa-thread" id="wa-thread"></div>
+                <div class="wa-reply">
+                  <label class="field">Simulated phone: customer ka jawab
+                    <input type="text" id="wa-input" placeholder="Jawab likhein" autocomplete="off">
+                  </label>
+                  <div class="row">
+                    <button type="button" class="chip chip-neutral" data-act="wa-ok">OK</button>
+                    <button type="button" class="chip chip-neutral" data-act="wa-bad">Galat hai</button>
+                    <button type="button" class="btn btn-secondary" data-act="wa-send" style="margin-left:auto">Bhejein</button>
+                  </div>
+                  <div class="hint">Preview: ye jawab sirf is page par dikhta hai, ledger mein kuch nahi badalta.</div>
+                </div>
+              </div>
+              <div class="sub-panel" data-panel-group="csub" data-panel="rem" hidden>
+                <table class="table">
+                  <thead><tr><th>Tone</th><th>Due date</th><th>Status</th><th>Failure reason</th></tr></thead>
+                  <tbody id="rem-body"></tbody>
+                </table>
+              </div>
+              <div class="sub-panel" data-panel-group="csub" data-panel="naam" hidden>
+                <div class="hint" style="margin-bottom:8px">Bole jaane wale naam jo yaad rakhe gaye hain.</div>
+                <div id="alias-list"></div>
+                <div class="row" style="margin-top:12px">
+                  <input type="text" class="input" id="alias-input" placeholder="Naya naam" aria-label="Naya naam" autocomplete="off" style="max-width:260px">
+                  <button type="button" class="btn btn-secondary" data-act="alias-add">Add</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== Settings ===== -->
+      <section id="screen-settings" hidden>
+        <div class="card settings-card">
+          <form class="form-stack" id="form-settings" novalidate>
+            <label class="field">Email (sirf padhne ke liye)
+              <input type="email" value="ramesh@sharmastore.example" readonly>
+            </label>
+            <label class="field">Owner ka naam
+              <input type="text" value="Ramesh Sharma">
+            </label>
+            <label class="field">Dukaan ka naam
+              <input type="text" value="Sharma General Store">
+            </label>
+            <label class="field">Sandesh ki bhasha
+              <select>
+                <option>Hindi</option><option selected>Hinglish</option><option>Marathi</option><option>Gujarati</option>
+              </select>
+            </label>
+            <label class="field">UPI ID
+              <input type="text" value="sharmastore@upi">
+            </label>
+            <label class="field">Default credit limit (&#8377;, poore rupaye)
+              <input type="text" value="2000" inputmode="numeric">
+            </label>
+            <div><button type="submit" class="btn" data-act="save-settings">Save</button></div>
+            <div class="hint">Theme aur UI bhasha yahan nahi: sidebar ka theme control aur header ka bhasha chip.</div>
+          </form>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<footer class="pv-footer">Mirrors DESIGN.md at commit: 517dfe7 (docs(14): add DESIGN.md)</footer>
+
+<!-- =====================================================================================
+     JS SECTION: one classic script, no modules, no network, no storage dependency
+     ===================================================================================== -->
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- tiny helpers ---------- */
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) { e.className = cls; }
+    if (text !== undefined && text !== null) { e.textContent = text; }
+    return e;
+  }
+  function add(parent) {
+    for (var i = 1; i < arguments.length; i++) { if (arguments[i]) { parent.appendChild(arguments[i]); } }
+    return parent;
+  }
+  function clear(node) { while (node.firstChild) { node.removeChild(node.firstChild); } }
+
+  /* Display-only Indian digit grouping (sample data; the real app uses web/lib/money.ts). */
+  function inr(n) {
+    var neg = n < 0;
+    var s = String(Math.abs(Math.round(n)));
+    var last = s.slice(-3);
+    var rest = s.slice(0, -3);
+    if (rest) { last = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + last; }
+    return (neg ? '-' : '') + '₹' + last;
+  }
+  function fillInr() {
+    $$('[data-inr]').forEach(function (n) { n.textContent = inr(Number(n.getAttribute('data-inr'))); });
+  }
+  function numSpan(rupees) { return el('span', 'num', inr(rupees)); }
+
+  var toastTimer = null;
+  function showToast(msg) {
+    var t = $('#toast');
+    t.textContent = msg;
+    t.hidden = false;
+    if (toastTimer) { clearTimeout(toastTimer); }
+    toastTimer = setTimeout(function () { t.hidden = true; }, 4000);
+  }
+
+  /* ---------- i18n: the 8 keys of DESIGN.md section 9, plus the greeting ---------- */
+  var I18N = {
+    hinglish: {
+      'nav.dashboard': 'Dashboard', 'nav.khata': 'Khata (boliye)', 'nav.records': 'Purane Records', 'nav.settings': 'Settings',
+      'cta.speak': 'Boliye: naya entry likhein', 'cta.submit': 'Likhein', 'cta.undo': 'Undo', 'input.help': 'Kaise use karein',
+      'shell.greeting': 'Namaste, Ramesh ji'
+    },
+    hindi: {
+      'nav.dashboard': 'डैशबोर्ड', 'nav.khata': 'खाता (बोलिए)',
+      'nav.records': 'पुराने रिकॉर्ड', 'nav.settings': 'सेटिंग्स',
+      'cta.speak': 'बोलिए: नई एंट्री लिखें',
+      'cta.submit': 'लिखें', 'cta.undo': 'वापस लें',
+      'input.help': 'कैसे इस्तेमाल करें',
+      'shell.greeting': 'नमस्ते, रमेश जी'
+    },
+    marathi: {
+      'nav.dashboard': 'डॅशबोर्ड', 'nav.khata': 'खाते (बोला)',
+      'nav.records': 'जुने रेकॉर्ड', 'nav.settings': 'सेटिंग्ज',
+      'cta.speak': 'बोला: नवी एंट्री लिहा',
+      'cta.submit': 'लिहा', 'cta.undo': 'मागे घ्या',
+      'input.help': 'कसे वापरायचे',
+      'shell.greeting': 'नमस्कार, रमेश जी'
+    },
+    gujarati: {
+      'nav.dashboard': 'ડેશબોર્ડ', 'nav.khata': 'ખાતું (બોલો)', 'nav.records': 'જૂના રેકોર્ડ', 'nav.settings': 'સેટિંગ્સ',
+      'cta.speak': 'બોલો: નવી એન્ટ્રી લખો', 'cta.submit': 'લખો', 'cta.undo': 'પાછું લો', 'input.help': 'કેવી રીતે વાપરવું',
+      'shell.greeting': 'નમસ્તે, રમેશ જી'
+    }
+  };
+  var uiLang = 'hinglish';
+  function t(key) {
+    var table = I18N[uiLang] || I18N.hinglish;
+    return table[key] || I18N.hinglish[key] || key;
+  }
+  function applyI18n() {
+    $$('[data-i18n]').forEach(function (n) { n.textContent = t(n.getAttribute('data-i18n')); });
+  }
+  function setUiLang(lang) {
+    uiLang = I18N[lang] ? lang : 'hinglish';
+    applyI18n();
+  }
+
+  /* ---------- theme (data-theme on <html>, instant) ---------- */
+  function setTheme(name) {
+    document.documentElement.setAttribute('data-theme', name);
+    $$('.theme-dot').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-theme-value') === name ? 'true' : 'false');
+    });
+    try { document.cookie = 'vk_preview_theme=' + name + '; path=/; max-age=31536000'; } catch (e) { /* ignore */ }
+  }
+  function readThemeCookie() {
+    try {
+      var m = document.cookie.match(/(?:^|;\s*)vk_preview_theme=(bahi|haldi|neel)/);
+      if (m) { setTheme(m[1]); }
+    } catch (e) { /* ignore */ }
+  }
+
+  /* ---------- tabs ---------- */
+  function setTab(group, name) {
+    $$('[data-tab-group="' + group + '"]').forEach(function (b) {
+      b.setAttribute('aria-selected', b.getAttribute('data-tab') === name ? 'true' : 'false');
+    });
+    $$('[data-panel-group="' + group + '"]').forEach(function (p) {
+      p.hidden = p.getAttribute('data-panel') !== name;
+    });
+  }
+
+  /* ---------- sample data ---------- */
+  var CUSTS = {
+    sharma: { name: 'Sharma ji', balance: 1230, badge: 'watch', phone: '+91 ••••• 4321', lang: 'Hindi', limit: 2000,
+      rows: [
+        { d: '18 Nov', desc: 'Aata 5kg', ud: 600, ja: 0, baaki: 600, ver: 'v' },
+        { d: '21 Nov', desc: 'Chai patti x2', ud: 180, ja: 0, baaki: 780, ver: 'v' },
+        { d: '23 Nov', desc: 'Payment mila', ud: 0, ja: 200, baaki: 580, ver: 'v' },
+        { d: '25 Nov', desc: 'Tel 1L', ud: 120, ja: 0, baaki: null, ver: 'v', rev: true, repl: 4 },
+        { d: '25 Nov', desc: 'Tel 1L (sudhaar)', ud: 200, ja: 0, baaki: 780, ver: 'v' },
+        { d: '30 Nov', desc: 'Chai patti x2', ud: 450, ja: 0, baaki: 1230, ver: 'p' }
+      ],
+      wa: [
+        { dir: 'out', text: 'Namaste Sharma ji, aapke khate mein ₹450 udhaar likha gaya (Chai patti x2). Kul baaki ₹1,230. Sahi hai to OK bhejiye.', time: 'Aaj 10:42', status: 'bheja gaya' },
+        { dir: 'out', text: 'Sharma ji, ₹200 ka payment mila. Dhanyavaad. Kul baaki ₹580.', time: '23 Nov 17:05', status: 'verified ✓' }
+      ],
+      rem: [{ tone: 'Naram', due: '2 Dec', status: 'queued', why: '—' }],
+      alias: ['Sharma bhai', 'शर्मा जी', 'Sharmaji'] },
+    verma: { name: 'Verma ji', balance: 1200, badge: 'risky', phone: '+91 ••••• 7788', lang: 'Hinglish', limit: 2000,
+      rows: [
+        { d: '10 Nov', desc: 'Ration', ud: 900, ja: 0, baaki: 900, ver: 'v' },
+        { d: '14 Nov', desc: 'Doodh + Chini', ud: 500, ja: 0, baaki: 1400, ver: 'v' },
+        { d: '20 Nov', desc: 'Payment mila', ud: 0, ja: 200, baaki: 1200, ver: 'v' }
+      ],
+      wa: [{ dir: 'out', text: 'Verma ji, ₹1,200 baaki hai. Kripya jaldi dein.', time: '26 Nov 11:00', status: 'queued' }],
+      rem: [{ tone: 'Sakht', due: '26 Nov', status: 'queued', why: '—' }],
+      alias: ['Verma bhai'] },
+    gupta: { name: 'Gupta ji', balance: 800, badge: 'watch', phone: '+91 ••••• 2209', lang: 'Hinglish', limit: 2000,
+      rows: [
+        { d: '15 Nov', desc: 'Ration', ud: 720, ja: 0, baaki: 720, ver: 'v' },
+        { d: '27 Nov', desc: 'Biscuit', ud: 80, ja: 0, baaki: 800, ver: 'd' }
+      ],
+      wa: [
+        { dir: 'out', text: 'Namaste Gupta ji, ₹80 udhaar likha gaya (Biscuit). Kul baaki ₹800. Sahi hai to OK bhejiye.', time: '27 Nov 18:20', status: 'bheja gaya' },
+        { dir: 'in', text: 'Galat hai', time: '27 Nov 18:31', status: 'simulated' }
+      ],
+      rem: [{ tone: 'Naram', due: '1 Dec', status: 'queued', why: '—' }],
+      alias: ['Gupta bhai'] },
+    patil: { name: 'Patil', balance: 450, badge: 'reliable', phone: '+91 ••••• 9016', lang: 'Marathi', limit: 2000,
+      rows: [{ d: '12 Nov', desc: 'Sabun, tel', ud: 450, ja: 0, baaki: 450, ver: 'v' }],
+      wa: [{ dir: 'out', text: 'Namaskar Patil, ₹450 udhaar nond kele. Ekun baaki ₹450.', time: '12 Nov 12:10', status: 'verified ✓' }],
+      rem: [], alias: ['Patil kaka'] },
+    mehta: { name: 'Mehta bhai', balance: 2350, badge: 'risky', phone: '+91 ••••• 5530', lang: 'Gujarati', limit: 2000,
+      rows: [
+        { d: '20 Nov', desc: 'Ration', ud: 1750, ja: 0, baaki: 1750, ver: 'v' },
+        { d: '29 Nov', desc: 'Dal, chawal', ud: 600, ja: 0, baaki: 2350, ver: 'v' }
+      ],
+      wa: [{ dir: 'out', text: 'Mehta bhai, ₹600 udhaar likha gaya. Kul baaki ₹2,350 (limit ₹2,000 se zyada).', time: '29 Nov 15:40', status: 'bheja gaya' }],
+      rem: [{ tone: 'Sakht', due: '30 Nov', status: 'queued', why: '—' }],
+      alias: [] }
+  };
+  var CUST_ORDER = ['sharma', 'verma', 'gupta', 'patil', 'mehta'];
+  var BADGES = {
+    reliable: { cls: 'chip-success', text: '✓ Reliable' },
+    watch: { cls: 'chip-warning', text: '! Watch' },
+    risky: { cls: 'chip-danger', text: '▲ Risky' },
+    'new': { cls: 'chip-neutral', text: 'Naya customer' }
+  };
+  function badge(kind) {
+    var b = BADGES[kind];
+    return b ? el('span', 'chip ' + b.cls, b.text) : null;
+  }
+  var VER = {
+    v: { cls: 'chip-success', text: '✓ verified' },
+    p: { cls: 'chip-neutral', text: '● pending' },
+    d: { cls: 'chip-warning', text: '⚑ galat hai' }
+  };
+
+  var ACTIVITY = [
+    { who: 'Sharma ji', what: '₹450 udhaar', when: 'Aaj', ver: 'p' },
+    { who: 'Mehta bhai', what: '₹600 udhaar', when: 'Kal', ver: 'v' },
+    { who: 'Gupta ji', what: '₹80 udhaar (galat hai)', when: '27 Nov', ver: 'd' },
+    { who: 'Sharma ji', what: '₹200 udhaar', when: '25 Nov', ver: 'v' },
+    { who: 'Sharma ji', what: '₹200 jama', when: '23 Nov', ver: 'v' },
+    { who: 'Sharma ji', what: '₹180 udhaar', when: '21 Nov', ver: 'v' },
+    { who: 'Verma ji', what: '₹200 jama', when: '20 Nov', ver: 'v' },
+    { who: 'Sharma ji', what: '₹600 udhaar', when: '18 Nov', ver: 'v' }
+  ];
+
+  var TURNS = [
+    { day: 'Aaj', time: '10:42', type: 'udhaar', cust: 'sharma', text: 'Sharma ji ke 450 udhaar, kal denge', reply: 'Saved: Sharma ji ₹450 · baaki ₹1,230 · ● pending' },
+    { day: 'Aaj', time: '09:15', type: 'query', cust: 'sharma', text: 'Sharma ji ka kitna baaki hai?', reply: 'Sharma ji: ₹780 baaki.' },
+    { day: 'Kal', time: '15:40', type: 'udhaar', cust: 'mehta', text: 'Mehta bhai ko 600 udhaar', reply: 'Saved: Mehta bhai ₹600 · baaki ₹2,350 · Limit ₹2,000 paar.' },
+    { day: 'Kal', time: '11:02', type: 'query', cust: 'verma', text: 'Verma ji ka kitna baaki hai?', reply: 'Verma ji: ₹1,200 baaki.' },
+    { day: 'Kal', time: '10:30', type: 'reminder', cust: 'gupta', text: 'Gupta ji ko yaad dilao', reply: 'Reminder queued (Gupta ji).' },
+    { day: '25 Nov', time: '16:10', type: 'undo', cust: 'sharma', text: 'Sharma ji ke tel ka 120 nahi 200 tha', reply: 'Sudhaar: ₹120 wapas, ₹200 likha. Baaki ₹780.' }
+  ];
+
+  /* ---------- screens ---------- */
+  var APP = ['dashboard', 'khata', 'records', 'settings'];
+  var current = 'login';
+
+  function showScreen(name) {
+    current = name;
+    $('#screen-login').hidden = name !== 'login';
+    $('#screen-signup').hidden = name !== 'signup';
+    var isApp = APP.indexOf(name) >= 0;
+    $('#shell').hidden = !isApp;
+    APP.forEach(function (n) { $('#screen-' + n).hidden = n !== name; });
+    $$('[data-nav]').forEach(function (a) {
+      if (a.getAttribute('data-nav') === name) { a.setAttribute('aria-current', 'page'); } else { a.removeAttribute('aria-current'); }
+    });
+    if (isApp) {
+      $('#page-title').setAttribute('data-i18n', 'nav.' + name);
+      applyI18n();
+    }
+    if (name === 'khata') { setTimeout(function () { $('#cmd').focus(); }, 0); }
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- sign in / sign up ---------- */
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  function setErr(id, msg, inputId) {
+    $('#' + id).textContent = msg;
+    if (inputId) { $('#' + inputId).setAttribute('aria-invalid', msg ? 'true' : 'false'); }
+  }
+  function signIn() {
+    var ok = true;
+    var email = $('#li-email').value.trim();
+    var pass = $('#li-pass').value;
+    setErr('li-email-err', '', 'li-email');
+    setErr('li-pass-err', '', 'li-pass');
+    if (!EMAIL_RE.test(email)) { setErr('li-email-err', 'Sahi email daaliye.', 'li-email'); ok = false; }
+    if (!pass) { setErr('li-pass-err', 'Password daaliye.', 'li-pass'); ok = false; }
+    if (ok) { showScreen('dashboard'); }
+  }
+  function demoFill(which) {
+    if (which === 'sharma') { $('#li-email').value = 'sharma@example.com'; } else { $('#li-email').value = 'patil@example.com'; }
+    $('#li-pass').value = 'preview-only';
+    setErr('li-email-err', '', 'li-email');
+    setErr('li-pass-err', '', 'li-pass');
+  }
+  function suStep(n) {
+    $('#su-step1').hidden = n !== 1;
+    $('#su-step2').hidden = n !== 2;
+    $('#su-step-ind').textContent = n + ' / 2';
+    $('#su-heading').textContent = n === 1 ? 'Account' : 'Aapki dukaan';
+  }
+  function suNext() {
+    var ok = true;
+    var email = $('#su-email').value.trim();
+    var p1 = $('#su-pass').value;
+    var p2 = $('#su-pass2').value;
+    setErr('su-email-err', '', 'su-email');
+    setErr('su-pass-err', '', 'su-pass');
+    setErr('su-pass2-err', '', 'su-pass2');
+    if (!EMAIL_RE.test(email)) { setErr('su-email-err', 'Sahi email daaliye.', 'su-email'); ok = false; }
+    if (p1.length < 8) { setErr('su-pass-err', 'Password kam se kam 8 akshar ka ho.', 'su-pass'); ok = false; }
+    if (p2 !== p1) { setErr('su-pass2-err', 'Dono password milte nahi.', 'su-pass2'); ok = false; }
+    if (ok) { suStep(2); }
+  }
+  function suFinish() {
+    var ok = true;
+    var owner = $('#su-owner').value.trim();
+    var shop = $('#su-shop').value.trim();
+    setErr('su-owner-err', '', 'su-owner');
+    setErr('su-shop-err', '', 'su-shop');
+    if (!owner) { setErr('su-owner-err', 'Naam daaliye.', 'su-owner'); ok = false; }
+    if (!shop) { setErr('su-shop-err', 'Dukaan ka naam daaliye.', 'su-shop'); ok = false; }
+    if (!ok) { return; }
+    $('#sidebar-shop').textContent = shop;
+    $('#empty-toggle').checked = true;
+    setEmptyMode(true);
+    showScreen('dashboard');
+  }
+
+  /* ---------- dashboard ---------- */
+  function setEmptyMode(on) {
+    $('#dash-full').hidden = on;
+    $('#dash-empty').hidden = !on;
+  }
+  function renderActivity() {
+    var box = $('#activity');
+    clear(box);
+    ACTIVITY.forEach(function (a) {
+      var row = el('div', 'act-row');
+      var icon = el('span', 'act-icon');
+      if (a.ver === 'v') { icon.textContent = '✓'; icon.className += ' act-ok'; icon.setAttribute('title', 'verified'); }
+      else if (a.ver === 'p') { icon.textContent = '●'; icon.className += ' act-pend'; icon.setAttribute('title', 'pending'); }
+      else { icon.textContent = '⚑'; icon.className += ' act-bad'; icon.setAttribute('title', 'galat hai'); }
+      var txt = el('span', 'grow');
+      add(txt, el('strong', null, a.who), document.createTextNode(' ' + a.what));
+      add(row, icon, txt, el('span', 'hint', a.when));
+      box.appendChild(row);
+    });
+  }
+
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function svgEl(name, attrs) {
+    var n = document.createElementNS(SVGNS, name);
+    for (var k in attrs) { if (Object.prototype.hasOwnProperty.call(attrs, k)) { n.setAttribute(k, String(attrs[k])); } }
+    return n;
+  }
+  function drawChart() {
+    var udhaar = [1800, 2400, 900, 3200, 1500, 2100, 2800, 1200, 3600, 1900, 2300, 1700, 2900, 3100, 1400,
+      2600, 2000, 3400, 1600, 2200, 2700, 3000, 1800, 2500, 3300, 2100, 2400, 2900, 3000, 3850];
+    var pay = [900, 1200, 1500, 800, 2200, 1000, 1700, 2400, 1100, 1600, 2000, 900, 1400, 2800, 1200,
+      1900, 2500, 1300, 1700, 2100, 1500, 2300, 3000, 1800, 1400, 2600, 2200, 1700, 2400, 3100];
+    var W = 520, H = 280, L = 70, R = 14, T = 12, B = 54;
+    var pw = W - L - R, ph = H - T - B, ymax = 4000;
+    var svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img',
+      'aria-label': 'Pichhle 30 din: udhaar diya aur payment mila, rupaye mein' });
+    var ax = svgEl('g', { 'class': 'ax' });
+    svg.appendChild(ax);
+    function X(i) { return L + (pw * i) / 29; }
+    function Y(v) { return T + ph - (ph * v) / ymax; }
+    var ticks = [0, 1000, 2000, 3000, 4000];
+    ticks.forEach(function (v) {
+      ax.appendChild(svgEl('line', { 'class': 'grid', x1: L, x2: W - R, y1: Y(v), y2: Y(v) }));
+      var lab = svgEl('text', { x: L - 8, y: Y(v) + 5, 'text-anchor': 'end' });
+      lab.textContent = inr(v);
+      ax.appendChild(lab);
+    });
+    ax.appendChild(svgEl('line', { 'class': 'axis', x1: L, x2: W - R, y1: Y(0), y2: Y(0) }));
+    ax.appendChild(svgEl('line', { 'class': 'axis', x1: L, x2: L, y1: T, y2: Y(0) }));
+    var xt = [0, 7, 14, 21, 29];
+    xt.forEach(function (i) {
+      var lab = svgEl('text', { x: X(i), y: Y(0) + 20, 'text-anchor': i === 0 ? 'start' : (i === 29 ? 'end' : 'middle') });
+      lab.textContent = (i + 1) + ' Nov';
+      ax.appendChild(lab);
+    });
+    var xl = svgEl('text', { x: L + pw / 2, y: H - 6, 'text-anchor': 'middle' });
+    xl.textContent = 'Din (Nov)';
+    ax.appendChild(xl);
+    var yl = svgEl('text', { x: 14, y: T + ph / 2, 'text-anchor': 'middle', transform: 'rotate(-90 14 ' + (T + ph / 2) + ')' });
+    yl.textContent = 'Rupaye (₹)';
+    ax.appendChild(yl);
+    function path(data) {
+      var d = '';
+      data.forEach(function (v, i) { d += (i === 0 ? 'M' : 'L') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1) + ' '; });
+      return d;
+    }
+    svg.appendChild(svgEl('path', { d: path(udhaar), fill: 'none', style: 'stroke:var(--danger)', 'stroke-width': 2.5, 'stroke-linejoin': 'round' }));
+    svg.appendChild(svgEl('path', { d: path(pay), fill: 'none', style: 'stroke:var(--success)', 'stroke-width': 2.5, 'stroke-dasharray': '7 5', 'stroke-linejoin': 'round' }));
+    svg.appendChild(svgEl('circle', { cx: X(29), cy: Y(udhaar[29]), r: 4, style: 'fill:var(--danger)' }));
+    svg.appendChild(svgEl('rect', { x: X(29) - 4, y: Y(pay[29]) - 4, width: 8, height: 8, style: 'fill:var(--success)' }));
+    var box = $('#chart');
+    clear(box);
+    box.appendChild(svg);
+  }
+
+  /* ---------- khata: canned results ---------- */
+  var pendingClarify = false;
+  var placeholders = ['Sharma ji ke 450 udhaar, kal denge', 'Gupta ji ne 300 diye', 'Sharma ji ka kitna baaki hai?'];
+  var phIndex = 0;
+
+  function echoLine(text) {
+    var d = el('div', 'echo');
+    d.appendChild(document.createTextNode('Aapne likha: '));
+    d.appendChild(el('span', null, text)); /* textContent only: user text is never HTML */
+    return d;
+  }
+  function undoButton(handler) {
+    var u = el('button', 'btn btn-secondary', t('cta.undo'));
+    u.type = 'button';
+    u.setAttribute('data-i18n', 'cta.undo');
+    u.addEventListener('click', function () { handler(u); });
+    return u;
+  }
+  function loadingCard() {
+    var c = el('article', 'card skeleton result');
+    add(c, el('div', 'hint', 'Samajh raha hoon…'), el('div', 'bar w1'), el('div', 'bar w2'), el('div', 'bar w3'));
+    return c;
+  }
+  function savedCard(o) {
+    var c = el('article', 'card entry-card result');
+    add(c, echoLine(o.echo));
+    var head = el('div', 'entry-head');
+    add(head, el('h3', 'entry-name', o.name), el('span', 'chip ' + (o.dir === 'jama' ? 'chip-success' : 'chip-danger'), o.dir === 'jama' ? 'JAMA' : 'UDHAAR'));
+    c.appendChild(head);
+    c.appendChild(el('div', 'hero-amt', inr(o.amount)));
+    if (o.items) { c.appendChild(el('div', null, o.items)); }
+    if (o.promise) { c.appendChild(el('div', 'hint', o.promise)); }
+    var bal = el('div');
+    bal.appendChild(document.createTextNode('Kul baaki '));
+    bal.appendChild(numSpan(o.balance));
+    c.appendChild(bal);
+    if (o.limit) {
+      c.appendChild(el('div', 'limit-banner', 'Limit ' + inr(o.limit) + ' paar. Abhi ' + inr(o.balance) + '.'));
+    }
+    var wa = el('div', 'row');
+    wa.style.flexWrap = 'wrap';
+    add(wa, el('span', 'tick', '✓ Likh liya'),
+      el('span', 'chip chip-neutral', 'WhatsApp: bheja gaya'),
+      el('span', 'chip chip-simulated', 'simulated'));
+    c.appendChild(wa);
+    var actions = el('div');
+    actions.appendChild(undoButton(function (btn) {
+      btn.disabled = true;
+      pushCard(undoneCard({ echo: '(Undo button)', name: o.name, amount: o.amount, dir: o.dir, newBalance: o.before }));
+      showToast('Wapas le liya');
+    }));
+    c.appendChild(actions);
+    return c;
+  }
+  function undoneCard(o) {
+    var c = el('article', 'card entry-card result');
+    add(c, echoLine(o.echo));
+    c.appendChild(el('h3', 'entry-name', 'Wapas le liya'));
+    var line = el('div', 'struck', o.name + ' ' + inr(o.amount) + (o.dir === 'jama' ? ' jama' : ' udhaar'));
+    c.appendChild(line);
+    var bal = el('div');
+    bal.appendChild(document.createTextNode('Naya baaki '));
+    bal.appendChild(numSpan(o.newBalance));
+    c.appendChild(bal);
+    c.appendChild(el('span', 'chip chip-neutral', 'reversal entry (purani entry delete nahi hoti)'));
+    return c;
+  }
+  function clarifyCard(text) {
+    var c = el('article', 'card result');
+    add(c, echoLine(text));
+    c.appendChild(el('h3', null, 'Kaunse Sharma ji? Gali wale ya dukan ke saamne wale?'));
+    var chips = el('div', 'chips-row');
+    var opts = [
+      { n: 1, label: '1. Sharma ji (Gali wale)' },
+      { n: 2, label: '2. Sharma ji (Dukan ke saamne)' }
+    ];
+    opts.forEach(function (o) {
+      var b = el('button', 'btn btn-secondary', o.label);
+      b.type = 'button';
+      b.addEventListener('click', function () {
+        $$('button', chips).forEach(function (x) { x.disabled = true; });
+        runTurn(String(o.n), true);
+      });
+      chips.appendChild(b);
+    });
+    c.appendChild(chips);
+    c.appendChild(el('div', 'hint', 'Ya box mein 1 ya 2 likhkar bhi jawab de sakte hain.'));
+    return c;
+  }
+  function queryCard(text) {
+    var c = el('article', 'card result');
+    add(c, echoLine(text));
+    var head = el('div', 'entry-head');
+    add(head, el('h3', 'entry-name', 'Sharma ji'), badge('watch'));
+    c.appendChild(head);
+    c.appendChild(el('div', 'hero-amt', inr(1230)));
+    c.appendChild(el('div', 'hint', 'Wada: Kal tak (Mon, 1 Dec)'));
+    var list = el('div', 'mini-list');
+    CUSTS.sharma.rows.slice(-5).reverse().forEach(function (r) {
+      var row = el('div', 'mini-row');
+      var left = el('span', r.rev ? 'struck' : null, r.d + ' · ' + r.desc);
+      var amt = r.ud ? inr(r.ud) + ' udhaar' : inr(r.ja) + ' jama';
+      add(row, left, el('span', 'num' + (r.rev ? ' struck' : ''), amt));
+      list.appendChild(row);
+    });
+    c.appendChild(list);
+    return c;
+  }
+  function summaryCard(text) {
+    var c = el('article', 'card result');
+    add(c, echoLine(text));
+    c.appendChild(el('h3', null, 'Aaj ka hisaab'));
+    var g = el('div', 'sum-grid');
+    [['Aaj diya', 3850], ['Aaj wapas', 3100], ['Net', 750], ['Kul baaki', 48200]].forEach(function (p) {
+      var cell = el('div');
+      add(cell, el('div', 's-lab', p[0]), el('div', 's-num', inr(p[1])));
+      g.appendChild(cell);
+    });
+    c.appendChild(g);
+    c.appendChild(el('div', 'hint', 'Sabse zyada baaki (top 3)'));
+    var list = el('div', 'mini-list');
+    [['Mehta bhai', 2350], ['Sharma ji', 1230], ['Verma ji', 1200]].forEach(function (p) {
+      var row = el('div', 'mini-row');
+      add(row, el('span', null, p[0]), el('span', 'num', inr(p[1])));
+      list.appendChild(row);
+    });
+    c.appendChild(list);
+    return c;
+  }
+  function errorCard() {
+    var c = el('article', 'card err-card result');
+    add(c, el('div', 'err-title', 'Samajh nahi aaya, dobara boliye.'),
+      el('div', 'hint', 'Aapka likha hua text box mein hi hai. (Preview: sirf help column ke example vakya chalte hain.)'));
+    return c;
+  }
+
+  function classify(text) {
+    var s = text.toLowerCase().replace(/\s+/g, ' ').trim();
+    if (pendingClarify && /^[12]$/.test(s)) { return { kind: 'clarified', n: Number(s) }; }
+    if (/wapas lo|wapas le|hata do|undo/.test(s)) { return { kind: 'undone' }; }
+    if (/kitna|baaki hai|balance/.test(s) && /sharma/.test(s)) { return { kind: 'query' }; }
+    if (/hisaab|hisab|summary/.test(s)) { return { kind: 'summary' }; }
+    if (/mehta/.test(s) && /600/.test(s) && /udhaar|udhar/.test(s)) { return { kind: 'limit' }; }
+    if (/gupta ji/.test(s) && /300/.test(s) && /diye|diya|jama/.test(s)) { return { kind: 'payment' }; }
+    if (/^sharma ko 200/.test(s)) { return { kind: 'clarify' }; }
+    if (/sharma ji/.test(s) && /450/.test(s) && /udhaar|udhar/.test(s)) { return { kind: 'udhaar' }; }
+    if (/शर्मा जी/.test(text) && /450/.test(s) && /उधार/.test(text)) { return { kind: 'udhaar' }; }
+    return { kind: 'error' };
+  }
+
+  function buildCard(res, text) {
+    pendingClarify = false;
+    switch (res.kind) {
+      case 'udhaar':
+        return savedCard({ echo: text, name: 'Sharma ji', amount: 450, dir: 'udhaar', items: 'Chai patti x2',
+          promise: 'Kal tak (Mon, 1 Dec)', balance: 1230, before: 780 });
+      case 'payment':
+        return savedCard({ echo: text, name: 'Gupta ji', amount: 300, dir: 'jama', items: '', promise: '', balance: 500, before: 800 });
+      case 'limit':
+        return savedCard({ echo: text, name: 'Mehta bhai', amount: 600, dir: 'udhaar', items: 'Dal, chawal',
+          promise: '', balance: 2350, before: 1750, limit: 2000 });
+      case 'clarify':
+        pendingClarify = true;
+        return clarifyCard(text);
+      case 'clarified':
+        return savedCard({ echo: String(res.n) + ' (Sharma ji, ' + (res.n === 1 ? 'Gali wale' : 'Dukan ke saamne wale') + ')',
+          name: 'Sharma ji (' + (res.n === 1 ? 'Gali wale' : 'Dukan ke saamne') + ')', amount: 200, dir: 'udhaar', items: '',
+          promise: '', balance: 200, before: 0 });
+      case 'query': return queryCard(text);
+      case 'summary': return summaryCard(text);
+      case 'undone': return undoneCard({ echo: text, name: 'Sharma ji', amount: 450, dir: 'udhaar', newBalance: 780 });
+      default: return errorCard();
+    }
+  }
+
+  function trimResults() {
+    var list = $('#results');
+    while (list.children.length > 5) { list.removeChild(list.lastChild); }
+  }
+  function pushCard(node) {
+    var list = $('#results');
+    list.insertBefore(node, list.firstChild);
+    trimResults();
+  }
+  function runTurn(text, fromChip) {
+    var ta = $('#cmd');
+    var card = loadingCard();
+    pushCard(card);
+    var res = classify(text);
+    if (!fromChip && res.kind !== 'error') { ta.value = ''; }
+    setTimeout(function () {
+      var node = buildCard(res, text);
+      if (card.parentNode) { card.parentNode.replaceChild(node, card); } else { pushCard(node); }
+      phIndex = (phIndex + 1) % placeholders.length;
+      ta.setAttribute('placeholder', placeholders[phIndex]);
+      ta.focus();
+    }, 700);
+  }
+  function submitKhata() {
+    var text = $('#cmd').value.trim();
+    if (!text) { return; }
+    runTurn(text, false);
+  }
+
+  /* ---------- records ---------- */
+  function renderTurns() {
+    var box = $('#turns');
+    clear(box);
+    var q = $('#f-search').value.trim().toLowerCase();
+    var fd = $('#f-day').value, fc = $('#f-cust').value, ft = $('#f-type').value;
+    var lastDay = null, shown = 0;
+    TURNS.forEach(function (tn) {
+      if (fd && tn.day !== fd) { return; }
+      if (fc && tn.cust !== fc) { return; }
+      if (ft && tn.type !== ft) { return; }
+      if (q && (tn.text + ' ' + tn.reply).toLowerCase().indexOf(q) < 0) { return; }
+      if (tn.day !== lastDay) { box.appendChild(el('div', 'turn-day', '-- ' + tn.day + ' --')); lastDay = tn.day; }
+      var wrap = el('div', 'turn');
+      var u = el('div', 'bubble bubble-user');
+      add(u, el('span', null, tn.text), el('span', 'b-time', tn.time));
+      var b = el('div', 'bubble bubble-bot', tn.reply);
+      add(wrap, u, b);
+      box.appendChild(wrap);
+      shown++;
+    });
+    $('#turns-empty').hidden = shown !== 0;
+  }
+
+  var selected = 'sharma';
+  function renderCustList() {
+    var box = $('#cust-rows');
+    clear(box);
+    var q = $('#cust-search').value.trim().toLowerCase();
+    var ids = CUST_ORDER.slice().sort(function (a, b) { return CUSTS[b].balance - CUSTS[a].balance; });
+    ids.forEach(function (id) {
+      var c = CUSTS[id];
+      if (q && c.name.toLowerCase().indexOf(q) < 0) { return; }
+      var b = el('button', 'cust-row');
+      b.type = 'button';
+      b.setAttribute('aria-pressed', id === selected ? 'true' : 'false');
+      var top = el('span', 'cr-top');
+      add(top, el('span', null, c.name), numSpan(c.balance));
+      b.appendChild(top);
+      b.appendChild(badge(c.badge));
+      b.addEventListener('click', function () { selectCustomer(id); });
+      box.appendChild(b);
+    });
+  }
+  function renderCustHead(c) {
+    var h = $('#cust-head');
+    clear(h);
+    var wrap = el('div', 'cust-head');
+    var left = el('div');
+    var nm = el('div', 'row');
+    add(nm, el('h2', null, c.name), badge(c.badge));
+    add(left, nm, el('div', 'hint', c.phone + ' · ' + c.lang));
+    var right = el('div');
+    right.style.textAlign = 'right';
+    var lim = el('div', 'hint');
+    lim.appendChild(document.createTextNode('Limit '));
+    lim.appendChild(numSpan(c.limit));
+    add(right, el('div', 'big-bal', inr(c.balance)), lim);
+    add(wrap, left, right);
+    h.appendChild(wrap);
+  }
+  function renderLedger(c) {
+    var body = $('#ledger-body');
+    clear(body);
+    c.rows.forEach(function (r, i) {
+      var tr = el('tr', r.rev ? 'reversed' : '');
+      tr.setAttribute('data-row', String(i));
+      tr.appendChild(el('td', null, r.d));
+      var desc = el('td', null, r.desc);
+      if (r.rev) {
+        desc.appendChild(document.createTextNode(' '));
+        var lk = el('button', 'linkbtn keep', '(badla: dekhein)');
+        lk.type = 'button';
+        lk.style.textDecoration = 'underline';
+        lk.addEventListener('click', function () { highlightRow(r.repl); });
+        var holder = el('span', 'keep');
+        holder.style.textDecoration = 'none';
+        holder.appendChild(lk);
+        desc.appendChild(holder);
+      }
+      tr.appendChild(desc);
+      tr.appendChild(el('td', 'amount', r.ud ? inr(r.ud) : ''));
+      tr.appendChild(el('td', 'amount', r.ja ? inr(r.ja) : ''));
+      tr.appendChild(el('td', 'amount', r.baaki === null ? '—' : inr(r.baaki)));
+      var vtd = el('td', 'keep');
+      var v = VER[r.ver];
+      if (r.ver === 'd') {
+        var vb = el('button', 'chip ' + v.cls, v.text);
+        vb.type = 'button';
+        vb.setAttribute('title', 'WhatsApp dekhein');
+        vb.addEventListener('click', function () { setTab('csub', 'wa'); });
+        vtd.appendChild(vb);
+      } else {
+        vtd.appendChild(el('span', 'chip ' + v.cls, v.text));
+      }
+      tr.appendChild(vtd);
+      body.appendChild(tr);
+    });
+  }
+  function highlightRow(i) {
+    var row = $('[data-row="' + i + '"]', $('#ledger-body'));
+    if (!row) { return; }
+    row.classList.add('hl');
+    setTimeout(function () { row.classList.remove('hl'); }, 2000);
+  }
+  function renderWa(c) {
+    var th = $('#wa-thread');
+    clear(th);
+    c.wa.forEach(function (m) { th.appendChild(waMsg(m)); });
+  }
+  function waMsg(m) {
+    var w = el('div', 'wa-msg ' + m.dir);
+    w.appendChild(el('div', 'wa-body', m.text));
+    var meta = el('div', 'row');
+    meta.style.flexWrap = 'wrap';
+    add(meta, el('span', 'hint', m.time), el('span', 'chip chip-neutral', m.status), el('span', 'chip chip-simulated', 'simulated'));
+    w.appendChild(meta);
+    return w;
+  }
+  function renderReminders(c) {
+    var body = $('#rem-body');
+    clear(body);
+    if (!c.rem.length) {
+      var tr0 = el('tr');
+      var td0 = el('td', null, 'Abhi koi reminder nahi.');
+      td0.setAttribute('colspan', '4');
+      tr0.appendChild(td0);
+      body.appendChild(tr0);
+      return;
+    }
+    c.rem.forEach(function (r) {
+      var tr = el('tr');
+      add(tr, el('td', null, r.tone), el('td', null, r.due), el('td', null, r.status), el('td', null, r.why));
+      body.appendChild(tr);
+    });
+  }
+  function renderAliases() {
+    var c = CUSTS[selected];
+    var box = $('#alias-list');
+    clear(box);
+    if (!c.alias.length) { box.appendChild(el('div', 'hint', 'Abhi koi naam nahi.')); }
+    c.alias.forEach(function (name, i) {
+      var row = el('div', 'alias-row');
+      var rm = el('button', 'btn btn-ghost', 'Remove');
+      rm.type = 'button';
+      rm.addEventListener('click', function () { c.alias.splice(i, 1); renderAliases(); });
+      add(row, el('span', null, name), rm);
+      box.appendChild(row);
+    });
+  }
+  function selectCustomer(id) {
+    if (!CUSTS[id]) { return; }
+    selected = id;
+    var c = CUSTS[id];
+    renderCustList();
+    renderCustHead(c);
+    renderLedger(c);
+    renderWa(c);
+    renderReminders(c);
+    renderAliases();
+  }
+  function waReply(text) {
+    var v = text.trim();
+    if (!v) { return; }
+    var th = $('#wa-thread');
+    th.appendChild(waMsg({ dir: 'in', text: v, time: 'abhi', status: 'jawab (preview)' }));
+    $('#wa-input').value = '';
+  }
+  function addAlias() {
+    var inp = $('#alias-input');
+    var v = inp.value.trim();
+    if (!v) { return; }
+    CUSTS[selected].alias.push(v);
+    inp.value = '';
+    renderAliases();
+  }
+
+  /* ---------- action dispatch (every data-act in the HTML is listed here) ---------- */
+  var ACTIONS = {
+    'signin': signIn,
+    'demo-sharma': function () { demoFill('sharma'); },
+    'demo-patil': function () { demoFill('patil'); },
+    'su-next': suNext,
+    'su-back': function () { suStep(1); },
+    'su-finish': suFinish,
+    'su-skip-upi': function () { $('#su-upi').value = ''; },
+    'logout': function () { showScreen('login'); },
+    'status': function () { showToast('Status page is preview mein nahi hai.'); },
+    'khata-submit': submitKhata,
+    'wa-ok': function () { waReply('OK'); },
+    'wa-bad': function () { waReply('Galat hai'); },
+    'wa-send': function () { waReply($('#wa-input').value); },
+    'alias-add': addAlias,
+    'save-settings': function () { showToast('Settings save ho gayi'); }
+  };
+
+  document.addEventListener('click', function (ev) {
+    var node = ev.target;
+    if (!node || !node.closest) { return; }
+    var themeBtn = node.closest('[data-theme-value]');
+    if (themeBtn) { setTheme(themeBtn.getAttribute('data-theme-value')); return; }
+    var tab = node.closest('[data-tab-group]');
+    if (tab) { setTab(tab.getAttribute('data-tab-group'), tab.getAttribute('data-tab')); return; }
+    var act = node.closest('[data-act]');
+    if (act && !(act.type === 'submit')) {
+      ev.preventDefault();
+      var fn = ACTIONS[act.getAttribute('data-act')];
+      if (fn) { fn(); }
+      return;
+    }
+    var cust = node.closest('[data-cust]');
+    if (cust) {
+      ev.preventDefault();
+      showScreen('records');
+      setTab('rec', 'khata');
+      selectCustomer(cust.getAttribute('data-cust'));
+      if (cust.getAttribute('data-sub')) { setTab('csub', cust.getAttribute('data-sub')); }
+      return;
+    }
+    var go = node.closest('[data-go]');
+    var fill = node.closest('[data-fill]');
+    if (go || fill) {
+      ev.preventDefault();
+      if (go) { showScreen(go.getAttribute('data-go')); }
+      if (fill) {
+        var ta = $('#cmd');
+        ta.value = fill.getAttribute('data-fill');
+        ta.focus();
+      }
+    }
+  });
+
+  /* forms: enter/submit buttons call the matching action */
+  function bindForm(id, fn) {
+    $(id).addEventListener('submit', function (ev) { ev.preventDefault(); fn(); });
+  }
+  bindForm('#form-login', signIn);
+  bindForm('#su-step1', suNext);
+  bindForm('#su-step2', suFinish);
+  bindForm('#form-settings', function () { showToast('Settings save ho gayi'); });
+
+  /* khata textarea keys: Enter submits, Shift+Enter newline, Esc clears */
+  $('#cmd').addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); submitKhata(); }
+    else if (ev.key === 'Escape') { ev.preventDefault(); $('#cmd').value = ''; }
+  });
+
+  /* G then K / D / R, with the guard from DESIGN.md section 10 */
+  var armedAt = null;
+  document.addEventListener('keydown', function (ev) {
+    var tg = ev.target;
+    var tag = tg && tg.tagName ? tg.tagName : '';
+    var typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (tg && tg.isContentEditable);
+    if (typing || ev.ctrlKey || ev.altKey || ev.metaKey) { armedAt = null; return; }
+    if (APP.indexOf(current) < 0) { return; }
+    var k = ev.key && ev.key.length === 1 ? ev.key.toLowerCase() : '';
+    var now = Date.now();
+    if (armedAt !== null && now - armedAt <= 1000) {
+      armedAt = null;
+      var dest = { k: 'khata', d: 'dashboard', r: 'records' }[k];
+      if (dest) { ev.preventDefault(); showScreen(dest); }
+      return;
+    }
+    armedAt = null;
+    if (k === 'g') { armedAt = now; }
+  });
+
+  /* inputs wired directly */
+  $('#ui-lang').addEventListener('change', function (ev) { setUiLang(ev.target.value); });
+  $('#empty-toggle').addEventListener('change', function (ev) { setEmptyMode(ev.target.checked); });
+  $('#f-search').addEventListener('input', renderTurns);
+  $('#f-day').addEventListener('change', renderTurns);
+  $('#f-cust').addEventListener('change', renderTurns);
+  $('#f-type').addEventListener('change', renderTurns);
+  $('#cust-search').addEventListener('input', renderCustList);
+  $('#wa-input').addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') { ev.preventDefault(); waReply($('#wa-input').value); }
+  });
+  $('#alias-input').addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') { ev.preventDefault(); addAlias(); }
+  });
+  $$('#su-lang-cards input').forEach(function (r) {
+    r.addEventListener('change', function () {
+      $$('#su-lang-cards .lang-card').forEach(function (lc) { lc.classList.remove('on'); });
+      var parent = r.closest('.lang-card');
+      if (parent) { parent.classList.add('on'); }
+    });
+  });
+
+  /* ---------- init ---------- */
+  readThemeCookie();
+  fillInr();
+  applyI18n();
+  renderActivity();
+  drawChart();
+  renderTurns();
+  selectCustomer('sharma');
+  showScreen('dashboard');
+})();
+</script>
+</body>
+</html>

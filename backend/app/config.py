@@ -41,11 +41,20 @@ class Settings(BaseSettings):
     # Auth and seed (feature 01)
     session_ttl_hours: int = Field(default=168, ge=1, le=24 * 366)
     seed_demo: bool = True
+    # Feature 11: comma-separated E.164 numbers for the demo customers marked with a phone slot.
+    # Empty means those customers have no WhatsApp number ("number not added").
+    demo_customer_phones: str | None = None
 
     # Operational
     ngrok_api_url: str = DEFAULT_NGROK_API_URL
     log_level: str = "INFO"
     worker_heartbeat_seconds: int = Field(default=60, ge=1)
+
+    # Testing
+    # FAKE_NOW: ISO 8601 datetime string (e.g., "2024-11-30T14:30:00+05:30") to override
+    # the current time for testing reminders and date-sensitive logic. Used by tests and
+    # the worker's --run-once mode.
+    fake_now: str | None = None
 
     @field_validator("*", mode="before")
     @classmethod

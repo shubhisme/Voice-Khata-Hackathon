@@ -23,6 +23,8 @@ export interface ApiStatus {
     state: "idle_no_token" | "online" | "unreachable";
     public_url: string | null;
   };
+  // B-7: quick-fill accounts for the demo, empty unless SEED_DEMO is on.
+  demo_accounts?: import("./api").DemoAccount[];
   public_base_url: string;
   public_base_url_source: "env" | "ngrok" | "localhost";
   twilio_webhook: {
@@ -30,6 +32,9 @@ export interface ApiStatus {
     url: string;
     webhook_ready: boolean;
     note: string;
+    // Feature 08: the delivery-status callback URL.
+    status_path: string;
+    status_url: string;
   };
 }
 

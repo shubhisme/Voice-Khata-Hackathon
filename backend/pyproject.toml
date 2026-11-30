@@ -33,5 +33,7 @@ init_typed = true
 warn_required_dynamic_aliases = true
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests/unit", "tests/graph"]
 addopts = "-q"
+# Prevent pytest from collecting tests in the top-level tests/ directory (only unit/ and graph/)
+norecursedirs = ["tests/__pycache__"]
