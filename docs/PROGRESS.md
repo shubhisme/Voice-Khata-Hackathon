@@ -21,6 +21,7 @@ We build **one step at a time, in the `SPEC.md` §9 order**, with no parallel tr
 | 11 | 09 Reminders and UPI link | partial (built before 08; the worker job is still a stub that does not use the 08 outbox) | #11, #12 | | sending through the 08 outbox, reminder queueing hooks in 03/06 |
 | 12 | 10 Reliability and credit limit | partial (built; tests written, not run on the dev machine) | | | reliability badge (07 closed) |
 | 13 | 13 Multilingual messages | not started | | | none |
+| 14 | 14 UI redesign (DESIGN.md) | partial (written blind: nothing run, typechecked or opened in a browser; backend additions B-1..B-9 and migration 0009 included) | this branch (`feat/14-ui-redesign`) | | a run on a machine with Docker and npm; fonts; contrast check |
 
 ## 2. Where the order runs backwards
 
@@ -65,6 +66,12 @@ Tick an item in the PR that resolves it.
 | Reminder queueing on entry creation and cancellation on undo/reverse | 09 | 03 and 06 integration hooks |
 | Reminder send in the worker job: 08's outbox exists (`whatsapp.queue_message(kind="reminder")` then `dispatch_queued`) but the job does not use it | 09 | a follow-up on 09 |
 | ~~Reliability badge in balance queries and the dashboard~~ closed: `answer_balance` computes reliability and adds it to report JSON (not run on dev machine) | 07 | 10 |
+| UI redesign (14): fonts are only named in CSS, not bundled (no npm package could be added), so "fonts load offline" is unmet | 14 | a follow-up on a machine that can run npm |
+| UI redesign (14): `npm ci`, `next build`, typecheck, lint and the node tests were never run; `package.json` and the lockfile are unchanged | 14 | a machine with npm |
+| UI redesign (14): contrast figures in DESIGN.md are calculated, not measured in a browser, for all three themes | 14 | a browser check |
+| UI redesign (14): backend tests for B-1..B-9 and migration `0009` written, not run; the `turns` log only covers turns through `run_turn` | 14 | a pytest run |
+| UI redesign (14): UI translations beyond the 8 DESIGN.md keys are unreviewed drafts | 14 | tracker B4 |
+| UI redesign (14): `docs/ui-preview/index.html` is hand-built from DESIGN.md and can drift from the app | 14 | a re-check after the app runs |
 | Credit check in entry saving: computes new balance after udhaar, checks against limit, sets warnings (not run on dev machine) | 03 | 10 |
 
 ## 5. How we work

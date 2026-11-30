@@ -124,9 +124,37 @@ unauthenticated routes.
 | `web` | Next.js UI. Proxies `/api/*` to `api` at request time (`API_INTERNAL_URL`) |
 | `ngrok` | Tunnel to `api:8000`. With no `NGROK_AUTHTOKEN` it logs one line and idles |
 
+### The screens (UI redesign, feature 14; **built blind, not run on the dev machine**)
+
+After login the app has one shell (sidebar and header) and these screens. They follow
+[DESIGN.md](DESIGN.md); status per screen is in the tables at the end of that file.
+
+| Route | Screen |
+|---|---|
+| `/login`, `/signup` | Sign in, and a two-step Sign up. On a demo stack (`SEED_DEMO` on) the sign-in page offers a quick-fill button per demo shop; the accounts come from `GET /api/status` (`demo_accounts`), never from the web bundle |
+| `/dashboard` | Four stat cards, the "who to remind today" list, a 30-day chart, recent activity, disputes ("galat hai") strip |
+| `/khata` | The command screen: type or dictate one sentence, see the result as a card (saved entry, clarification, limit warning, answer, summary, error) |
+| `/records` | Purane Records: the **Baatcheet** history, and **Customer khata** with a ledger table and the WhatsApp, Reminders and Naam sub-tabs |
+| `/settings` | Owner, shop, message language, UPI ID, default credit limit |
+| `/status` | Integration state (linked from the sidebar footer) |
+
+`/phone`, `/customers` and `/profile` redirect to their new homes. Three themes (Bahi-Khata,
+Haldi-Kesar, Neel-Mehendi) are switched with the 3 dots in the sidebar footer; the header chip
+changes the **screen** language only (not the language of replies or WhatsApp messages).
+Keyboard: `G` then `K` / `D` / `R` go to Khata / Dashboard / Records (ignored while typing).
+Fonts are only named in the CSS (no font files are bundled yet), so a machine without Mukta,
+Poppins or Hind falls back to the Noto Sans / system fonts.
+
+`WISPR_HOTKEY_LABEL` (optional, `.env.example`) is the text shown for your Wispr Flow shortcut
+on the Khata screen. The web server reads it on every request, so changing it needs no rebuild.
+
+**Preview the UI without running anything:** open `docs/ui-preview/index.html` in a browser
+(double-click). It is a static page with sample data, hand-built from DESIGN.md: no backend, no
+AI, nothing is saved, and it can drift from the real app.
+
 ## Talking to it
 
-The home screen (`/`, after you log in) is one big text box. Everything goes through it.
+The Khata screen (`/khata`, reached from `/` after you log in) is one big text box. Everything goes through it.
 
 - **Typing.** Type a sentence in Hinglish, Hindi, Marathi or Gujarati and press **Enter**
   (**Shift+Enter** adds a new line). The reply appears as a large card and the box clears.
@@ -427,6 +455,7 @@ Docker on the dev machine).
 ```
 docker-compose.yml  .env.example  SPEC.md  AGENTS.md  FEATURES/
 backend/   FastAPI api + worker (app/{api,config,modes,log,db,models,tenancy,security,validation,services,seed,worker,graph,nodes,prompts,mock}), migrations/, tests/
-web/       Next.js App Router UI (login, signup, profile, customers, phone, status, /api proxy)
+web/       Next.js App Router UI (login, signup, dashboard, khata, records, settings, status, /api proxy)
+docs/ui-preview/   static HTML preview of the redesign (sample data, no backend)
 scripts/   smoke.sh
 ```

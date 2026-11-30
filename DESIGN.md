@@ -365,18 +365,32 @@ Check at build time: whether `balance` cards already carry `reliability` now tha
 - [ ] Implementation Status in `SPEC.md` updated, including "UI" notes per feature.
 
 ### UI status (agent keeps current)
+Written blind on 2026-11-30 (feature 14 branch): nothing was started, built, typechecked, linted or opened in a browser. `partial` means the code and tests exist; no row is `done` until someone runs them.
+
 | Screen | Bahi-Khata | Haldi-Kesar | Neel-Mehendi |
 |---|---|---|---|
-| Sign in / Sign up | not started | not started | not started |
-| Dashboard | not started | not started | not started |
-| Khata | not started | not started | not started |
-| Purane Records | not started | not started | not started |
-| Settings | not started | not started | not started |
+| Sign in / Sign up | partial (written, not run) | partial (written, not run) | partial (written, not run) |
+| Dashboard | partial (written, not run) | partial (written, not run) | partial (written, not run) |
+| Khata | partial (written, not run) | partial (written, not run) | partial (written, not run) |
+| Purane Records | partial (written, not run) | partial (written, not run) | partial (written, not run) |
+| Settings | partial (written, not run) | partial (written, not run) | partial (written, not run) |
+
+Known gaps in the UI:
+- **Fonts are not bundled.** Mukta, Poppins and Hind are only named first in the `font-family` stacks, then Noto Sans Devanagari / Gujarati, then `system-ui`. "Fonts load with no internet access" is **not met**. No npm package was added (the lockfile cannot be regenerated on the dev machine), so `lucide-react` was replaced by inline SVG icons and the chart is inline SVG.
+- **Contrast figures are calculated, not measured**; no browser check yet.
+- **Theme cookie.** `vk_theme` is applied by an inline script in the root layout before first paint, not by `cookies()` in the layout: with `cacheComponents` on, reading cookies in the root layout blocks every route (Next docs, "Preventing flash before hydration").
+- **Wispr label** is served by the web route `/ui-config` (read per request), not by a server-rendered prop, for the same reason.
+- **Translations** beyond the 8 keys of section 9 are drafts, unreviewed (tracker B4).
+- Records, Baatcheet: a reply shows `reply_text` and the status only (the turns log stores no card data). The `before` cursor is a turns row `id`.
+- Only turns through `run_turn` are logged (the WhatsApp inbound webhook and the simulated phone are not).
+- A static, hand-built preview is in `docs/ui-preview/index.html`; it can drift from the app.
 
 ### Backend additions status (agent keeps current)
+Written blind, tests written, **none run** on the dev machine. Migration `0009` is new and un-run on Postgres.
+
 | B-1 dashboard | B-2 reliability on summary | B-3 entry filters and names | B-4 per-entry fields | B-5 turns log | B-6 reminders list | B-7 demo accounts | B-8 clarification card | B-9 limit warning |
 |---|---|---|---|---|---|---|---|---|
-| not started | not started | not started | not started | not started | not started | not started | not started | not started |
+| partial (not run) | partial (not run) | partial (not run) | partial (not run) | partial (not run) | partial (not run) | partial (not run) | partial (not run) | partial (not run) |
 
 ## 14. Decisions and open items (2026-11-30)
 Decided by the product owner:
@@ -389,4 +403,4 @@ Still open (owner needed):
 - Who adds the npm packages and the lockfile (§11)?
 - UI translations beyond the 8 keys are drafts until a native speaker reviews them (tracker B4).
 - Where this work sits in `SPEC.md` §9 and `docs/PROGRESS.md` (it is not a numbered feature yet; feature 13 overlaps with the UI translation files).
-- Nothing in this file has been built or checked in a browser. The contrast figures are calculated, not measured on screen.
+- Built blind on 2026-11-30 (feature 14 branch): none of this has been run, typechecked or checked in a browser. The contrast figures are calculated, not measured on screen.
