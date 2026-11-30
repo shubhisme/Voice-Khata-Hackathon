@@ -136,7 +136,7 @@ def test_reply_comes_from_the_graph_in_the_shops_language(
     # Feature 04: nobody is called Sharma here, so it asks before creating a customer.
     assert body["status"] == "clarify"
     assert body["reply_language"] == language
-    assert body["cards"] == []
+    assert [c["type"] for c in body["cards"]] == ["clarification"]  # B-8
     assert body["reply_text"] == messages.message(
         messages.ASK_NEW_CUSTOMER, Language(language), name="Sharma"
     )

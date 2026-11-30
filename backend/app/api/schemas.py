@@ -9,9 +9,19 @@ from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
-from app.models import AliasSource, Customer, CustomerAlias, EntryKind, EntrySource, Language, Shop
+from app.models import (
+    AliasSource,
+    Customer,
+    CustomerAlias,
+    EntryKind,
+    EntrySource,
+    Language,
+    OutboundStatus,
+    Shop,
+)
 from app.security import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
 from app.services.ledger import MAX_ENTRY_PAISE, MAX_ITEMS, LedgerAction, LineItem
+from app.services.reliability import ReliabilityBadge, ReliabilityScore
 from app.validation import (
     MAX_EMAIL_LENGTH,
     clean_name,
@@ -166,6 +176,18 @@ class AliasBrief(BaseModel):
     source: AliasSource
 
 
+class ReliabilityOut(BaseModel):
+    """A customer's reliability badge and 0 to 100 score (feature 10); ``score`` is null for
+    a "new" customer. Computed by ``app.services.reliability``, never in the browser."""
+
+    badge: ReliabilityBadge
+    score: int | None
+
+    @classmethod
+    def of(cls, result: ReliabilityScore) -> ReliabilityOut:
+        return cls(badge=result.badge, score=result.score)
+
+
 class CustomerSummaryOut(BaseModel):
     """One row of the read-only customers page. Every number is computed by the backend
     (``settle()``); the web page only formats it. The WhatsApp number itself is not sent."""
@@ -186,6 +208,8 @@ class CustomerSummaryOut(BaseModel):
     has_whatsapp: bool
     # Feature 04: remembered spoken names, each removable on the customers page.
     aliases: list[AliasBrief] = Field(default_factory=list)
+    # UI redesign (B-2): null only if it could not be computed.
+    reliability: ReliabilityOut | None = None
 
 
 # --------------------------------------------------------------------------- ledger
@@ -231,6 +255,16 @@ class EntryOut(BaseModel):
     created_at: datetime
     # Feature 08: the customer's WhatsApp answer, from the latest confirmation event.
     confirmation: Literal["verified", "disputed"] | None = None
+    # UI redesign (B-3, B-4). All default to null, so old clients and tests are unaffected.
+    customer_name: str | None = None
+    customer_area: str | None = None
+    # The customer's balance right after this entry (ledger order, ``settle()``). Only set by
+    # ``GET /api/entries?customer_id=...``; null elsewhere.
+    balance_after_paise: int | None = None
+    # Status of the latest confirmation or correction WhatsApp message about this entry.
+    # One of queued, sent, delivered, undeliverable, failed (OutboundStatus), or null.
+    whatsapp_status: OutboundStatus | None = None
+    whatsapp_reason: str | None = None
 
 
 class AllocationOut(BaseModel):

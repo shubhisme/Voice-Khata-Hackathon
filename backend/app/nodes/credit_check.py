@@ -31,8 +31,8 @@ def credit_check(state: TurnState, runtime: Runtime[TurnContext]) -> dict[str, A
     Sets a ``over_limit_entries`` list in state: each item is ``{entry_index, limit_paise,
     new_balance_paise}``. The compose_reply node uses it to add the warning.
     """
-    db = runtime.config.db
-    shop = runtime.config.shop
+    db = runtime.context.db  # ``Runtime`` has no ``config``; the run's values are the context
+    shop = runtime.context.shop
     entries = entries_of(state)
     warnings: list[dict[str, Any]] = []
 

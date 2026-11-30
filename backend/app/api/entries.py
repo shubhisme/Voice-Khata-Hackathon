@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable, Sequence
+from datetime import date
 from typing import Annotated, NoReturn, TypeVar
 
 from fastapi import APIRouter, HTTPException, Query, status
@@ -34,7 +35,7 @@ from app.api.schemas import (
     OpenUdhaarOut,
 )
 from app.models import Entry, EntryKind, EntrySource, entry_order_key
-from app.services import confirmations, ledger, notify, whatsapp
+from app.services import confirmations, ledger, notify, reports, whatsapp
 from app.services.ledger import (
     CannotReverseError,
     InvalidEntryError,
@@ -96,7 +97,11 @@ def _effect(kind: EntryKind, amount: int, target_kind: EntryKind | None) -> int:
     return ledger.effect_paise(kind, amount, target_kind)
 
 
-def _entries_out(db: Session, entries: Sequence[Entry]) -> list[EntryOut]:
+def _entries_out(
+    db: Session, entries: Sequence[Entry], *, balances: dict[uuid.UUID, int] | None = None
+) -> list[EntryOut]:
+    """``balances`` is ``{entry id: balance right after it}``; only the per-customer listing
+    passes it, so ``balance_after_paise`` is null everywhere else."""
     kinds = {e.id: e.kind for e in entries}
     missing = {
         e.reverses_entry_id
@@ -109,6 +114,8 @@ def _entries_out(db: Session, entries: Sequence[Entry]) -> list[EntryOut]:
     reversals = ledger.reversed_by(db, [e.id for e in entries])
     found = confirmations.states_for(db, [e.id for e in entries])
     states = {entry_id: state.value for entry_id, state in found.items()}
+    names = reports.customer_names(db, {e.customer_id for e in entries})
+    whatsapp_states = reports.whatsapp_status_for(db, [e.id for e in entries])
     return [
         EntryOut(
             id=e.id,
@@ -133,6 +140,11 @@ def _entries_out(db: Session, entries: Sequence[Entry]) -> list[EntryOut]:
             seq_in_turn=e.seq_in_turn,
             created_at=e.created_at,
             confirmation=states.get(e.id),
+            customer_name=names[e.customer_id][0] if e.customer_id in names else None,
+            customer_area=names[e.customer_id][1] if e.customer_id in names else None,
+            balance_after_paise=balances.get(e.id) if balances is not None else None,
+            whatsapp_status=whatsapp_states[e.id][0] if e.id in whatsapp_states else None,
+            whatsapp_reason=whatsapp_states[e.id][1] if e.id in whatsapp_states else None,
         )
         for e in entries
     ]
@@ -226,9 +238,34 @@ def list_entries(
     db: TenantDb,
     customer_id: uuid.UUID | None = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    kind: EntryKind | None = None,
 ) -> list[EntryOut]:
-    entries = _read(lambda: ledger.list_entries(db, customer_id=customer_id, limit=limit))
-    return _entries_out(db, entries)
+    """Newest first. ``date_from``/``date_to`` are IST calendar days, both inclusive. With a
+    ``customer_id`` every row also carries ``balance_after_paise``."""
+    if date_from is not None and date_to is not None and date_from > date_to:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="date_from is after date_to",
+        )
+    entries = _read(
+        lambda: reports.list_entries_filtered(
+            db,
+            customer_id=customer_id,
+            date_from=date_from,
+            date_to=date_to,
+            kind=kind,
+            limit=limit,
+            offset=offset,
+        )
+    )
+    balances: dict[uuid.UUID, int] | None = None
+    if customer_id is not None:
+        wanted = customer_id
+        balances = _read(lambda: reports.balance_after_for(db, wanted, [e.id for e in entries]))
+    return _entries_out(db, entries, balances=balances)
 
 
 @router.post("/api/entries/undo-last")

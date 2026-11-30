@@ -25,10 +25,14 @@ from app.api.schemas import (
     CustomerOut,
     CustomerPatchIn,
     CustomerSummaryOut,
+    ReliabilityOut,
 )
+from app.clock import now_utc
 from app.models import AliasSource, Customer, CustomerAlias, Shop
-from app.services import aliases, ledger
+from app.services import aliases, ledger, reports
 from app.services.customer_summary import effective_limit_paise, is_over_limit
+from app.services.dates import today_ist
+from app.services.reliability import ReliabilityBadge
 from app.services.settlement import Settlement, settle
 
 router = APIRouter(prefix="/api/customers", tags=["customers"])
@@ -67,7 +71,11 @@ def list_customers(db: TenantDb, shop: CurrentShop) -> list[CustomerOut]:
 
 
 def _summary_row(
-    customer: Customer, shop: Shop, result: Settlement, names: list[CustomerAlias]
+    customer: Customer,
+    shop: Shop,
+    result: Settlement,
+    names: list[CustomerAlias],
+    reliability: ReliabilityOut | None = None,
 ) -> CustomerSummaryOut:
     limit = effective_limit_paise(customer, shop)
     return CustomerSummaryOut(
@@ -86,6 +94,7 @@ def _summary_row(
         aliases=[
             AliasBrief(id=a.id, alias_display=a.alias_display, source=a.source) for a in names
         ],
+        reliability=reliability,
     )
 
 
@@ -97,8 +106,18 @@ def summary(db: TenantDb, shop: CurrentShop) -> list[CustomerSummaryOut]:
     settlements = ledger.balances_for_all(db)
     remembered = aliases.by_customer(db)
     empty = settle([])
+    # One pass over the shop's entries and confirmations (no query per customer). A customer
+    # with no entries has no score here: reliability_for_all leaves them out, so they are "new".
+    scores = reports.reliability_for_all(db, today_ist(now_utc()))
+    new = ReliabilityOut(badge=ReliabilityBadge.NEW, score=None)
     return [
-        _summary_row(c, shop, settlements.get(c.id, empty), remembered.get(c.id, []))
+        _summary_row(
+            c,
+            shop,
+            settlements.get(c.id, empty),
+            remembered.get(c.id, []),
+            ReliabilityOut.of(scores[c.id]) if c.id in scores else new,
+        )
         for c in customers
     ]
 

@@ -1,0 +1,435 @@
+/* Khata (command) screen, DESIGN.md section 6. Tokens only, no raw hex. Laptop only (>=1280px).
+   Shared classes (.btn .card .chip .num ...) come from styles/base.css. */
+
+.kh-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 24px;
+  align-items: start;
+}
+
+/* ---- command box ------------------------------------------------------------------ */
+.kh-console {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.kh-title {
+  font-size: 28px;
+  line-height: 36px;
+}
+.kh-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 132px;
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 28px;
+  line-height: 40px;
+  resize: vertical;
+}
+.kh-input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.8;
+}
+.kh-input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-color: var(--primary);
+}
+.kh-wispr {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 20px;
+}
+.kh-wispr svg {
+  flex: none;
+  color: var(--primary);
+}
+.kh-count {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+.kh-count-over {
+  color: var(--danger);
+  font-weight: 600;
+}
+.kh-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.kh-send {
+  min-width: 140px;
+  font-size: 18px;
+}
+.kh-mic-live {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.kh-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text);
+}
+.kh-inline-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+/* ---- results ----------------------------------------------------------------------- */
+.kh-results {
+  display: grid;
+  gap: 24px;
+  margin-top: 12px;
+}
+.kh-reply {
+  display: grid;
+  gap: 12px;
+}
+.kh-cards {
+  display: grid;
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kh-lead {
+  margin: 0;
+  font-size: 18px;
+  line-height: 28px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.kh-echo {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.kh-subhead {
+  margin: 12px 0 4px;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.kh-meta {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 16px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+.kh-overdue {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* ---- entry / answer card ----------------------------------------------------------- */
+.kh-card {
+  position: relative;
+}
+.kh-entry-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.kh-name {
+  font-size: 20px;
+  line-height: 28px;
+  overflow-wrap: anywhere;
+}
+.kh-tick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--success);
+  font-weight: 700;
+  font-size: 14px;
+}
+.kh-amount {
+  margin: 8px 0 0;
+  font-size: 56px;
+  line-height: 60px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.kh-amount-num {
+  display: inline-block;
+  color: var(--number-ink);
+  font-variant-numeric: tabular-nums;
+}
+.kh-amount-word {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.kh-struck {
+  color: var(--text-muted);
+}
+.kh-limit {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--warning);
+  color: var(--on-primary);
+  font-weight: 600;
+}
+.kh-entry-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.kh-balance {
+  margin-right: auto;
+  font-weight: 600;
+}
+.kh-undo {
+  min-width: 96px;
+}
+.kh-undone {
+  opacity: 0.7;
+}
+.kh-undone .kh-amount-num {
+  text-decoration: line-through;
+}
+
+/* lines inside balance / list / summary cards */
+.kh-lines {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kh-lines li {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.kh-lines li:last-child {
+  border-bottom: 0;
+}
+.kh-line-day {
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+  order: -1;
+}
+.kh-line-text {
+  overflow-wrap: anywhere;
+}
+.kh-line-amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.kh-line-reversed {
+  color: var(--text-muted);
+}
+.kh-totals {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 16px;
+  margin: 12px 0 0;
+}
+.kh-totals dt {
+  color: var(--text-muted);
+}
+.kh-totals dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- loading, error, info, clarification -------------------------------------------- */
+.kh-skeleton {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+.kh-skeleton span {
+  display: block;
+  height: 14px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.kh-skeleton span:nth-child(1) {
+  width: 55%;
+}
+.kh-skeleton span:nth-child(2) {
+  width: 80%;
+}
+.kh-skeleton span:nth-child(3) {
+  width: 40%;
+}
+.kh-error {
+  border-left: 4px solid var(--danger);
+}
+.kh-info {
+  border-left: 4px solid var(--text-muted);
+}
+.kh-clarify {
+  border-left: 4px solid var(--primary);
+}
+.kh-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+.kh-option {
+  border-radius: 999px;
+}
+
+/* ---- help column -------------------------------------------------------------------- */
+.kh-help {
+  position: sticky;
+  top: 24px;
+  display: grid;
+  gap: 16px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+.kh-help-card {
+  padding: 16px;
+}
+.kh-help-card h2 {
+  margin-bottom: 8px;
+}
+.kh-steps {
+  margin: 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 6px;
+}
+.kh-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.kh-tab {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.kh-tab[aria-selected="true"] {
+  color: var(--text);
+  font-weight: 700;
+  border-bottom-color: var(--primary);
+}
+.kh-examples {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.kh-example {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+}
+.kh-example:hover {
+  background: var(--surface-2);
+}
+.kh-today-count {
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 700;
+}
+.kh-today-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* ---- per-theme ornament -------------------------------------------------------------- */
+/* Bahi-Khata: ruled paper with a maroon top rule. */
+html[data-theme="bahi"] .kh-card {
+  border-top: 3px solid var(--primary);
+}
+html[data-theme="bahi"] .kh-entry {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 31px,
+    color-mix(in srgb, var(--danger) 10%, transparent) 31px,
+    color-mix(in srgb, var(--danger) 10%, transparent) 32px
+  );
+}
+
+/* Haldi-Kesar: rounded card, dotted scallop border, turmeric highlight behind the amount. */
+html[data-theme="haldi"] .kh-card {
+  border-radius: 16px;
+  border-top: 6px dotted var(--accent);
+}
+html[data-theme="haldi"] .kh-amount-num {
+  padding: 0 14px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--number-ink);
+}
+
+/* Neel-Mehendi: indigo top border and green ticks. */
+html[data-theme="neel"] .kh-card {
+  border-top: 3px solid var(--primary);
+}
+html[data-theme="neel"] .kh-tick {
+  background: var(--success);
+  color: var(--on-primary);
+}

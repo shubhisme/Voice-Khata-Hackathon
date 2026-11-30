@@ -1,11 +1,6 @@
-import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
-import { ProfileForm } from "./ProfileForm";
-
-export const metadata: Metadata = {
-  title: "Profile · Voice Khata",
-};
-
+// The old profile page is now Settings (DESIGN.md section 0).
 export default function ProfilePage() {
-  return <ProfileForm />;
+  redirect("/settings");
 }

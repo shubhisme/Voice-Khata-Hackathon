@@ -46,7 +46,7 @@ from app.config import get_settings
 from app.graph.answers import parse_answer
 from app.graph.build import TurnGraph, compile_graph
 from app.graph.state import RosterEntry, TurnContext, TurnState
-from app.graph.turn import TurnReply, TurnSource, TurnStatus
+from app.graph.turn import TurnReply, TurnSource, TurnStatus, clarification_card
 from app.models import Customer, Entry, Language, Shop, utcnow
 from app.nodes.clarify import Pending
 from app.services import whatsapp
@@ -102,7 +102,8 @@ class TurnEngine:
         self._llm = llm
         self._locks: dict[uuid.UUID, threading.Lock] = {}
         self._locks_guard = threading.Lock()
-        self._local = threading.local()  # .committed: did this thread's turn commit?
+        # .committed: did this thread's turn commit? .intent: what it was classified as.
+        self._local = threading.local()
 
     # ------------------------------------------------------------------------ helpers
 
@@ -128,6 +129,13 @@ class TurnEngine:
                 return cast(Pending, value)
         return None
 
+    @property
+    def last_intent(self) -> str | None:
+        """The intent of the turn this thread ran last (for the conversation log), or None
+        when it failed before it was classified. Read it right after ``run``."""
+        value = getattr(self._local, "intent", None)
+        return value if isinstance(value, str) else None
+
     def _expired(self, pending: Pending) -> bool:
         try:
             asked = datetime.fromisoformat(pending["asked_at"])
@@ -139,6 +147,7 @@ class TurnEngine:
 
     def run(self, db: Session, shop: Shop, text: str, *, source: TurnSource) -> TurnReply:
         self._local.committed = False
+        self._local.intent = None
         with self._lock(shop.id):
             reply = self._run(db, shop, text, source)
         if self._local.committed:
@@ -208,6 +217,7 @@ class TurnEngine:
             self.checkpointer.delete_thread(str(shop.id))
             return self._reply(turn_id, text, source, language, "error", messages.SAVE_FAILED)
 
+        self._local.intent = result.get("intent")
         interrupts = result.get("__interrupt__") or []
         if interrupts:
             db.rollback()  # nothing was written; keep the session clean
@@ -219,6 +229,7 @@ class TurnEngine:
                 reply_text=question["question"],
                 reply_language=language,
                 status="clarify",
+                cards=[clarification_card(question["kind"], question["options"])],
             )
 
         outcome = result.get("outcome")

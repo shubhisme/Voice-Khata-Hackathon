@@ -7,7 +7,21 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import auth, customers, entries, health, pay, phone, shop, status, turn, webhooks
+from app.api import (
+    auth,
+    customers,
+    dashboard,
+    entries,
+    health,
+    pay,
+    phone,
+    reminders,
+    shop,
+    status,
+    turn,
+    turns,
+    webhooks,
+)
 from app.api.csrf import require_json_for_writes
 from app.config import get_settings
 from app.graph.checkpointer import open_checkpointer
@@ -70,6 +84,9 @@ def create_app() -> FastAPI:
     app.include_router(pay.router)
     app.include_router(phone.router)
     app.include_router(webhooks.router)
+    app.include_router(dashboard.router)
+    app.include_router(reminders.router)
+    app.include_router(turns.router)
     return app
 
 

@@ -3,22 +3,29 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { IconFlag } from "@/components/Icons";
+import { useUiLang } from "@/components/UiLangProvider";
 import { api } from "@/lib/api";
 import { formatINR } from "@/lib/money";
-import { disputeBannerText, type DisputeAlert } from "@/lib/phone";
+import type { DisputeAlert } from "@/lib/phone";
 
-// Feature 08: the shopkeeper's alert. A customer answered "Galat hai" to an entry that is
-// still in effect (GET /api/alerts). Undo or correct the entry and the alert goes away.
+// The "galat hai" strip (DESIGN.md section 5, replaces the old dispute banner). A customer
+// answered "Galat hai" to an entry that is still in effect (GET /api/alerts?limit=20). Undo or
+// correct the entry and the alert goes away. Polls every 15 s. Each line links to that
+// customer's WhatsApp sub-tab in Purane Records. Styles live in app/dashboard/dashboard.css.
+
+const SHOWN = 3;
 
 export function DisputeBanner() {
+  const { t } = useUiLang();
   const [alerts, setAlerts] = useState<DisputeAlert[]>([]);
 
   useEffect(() => {
     const controller = new AbortController();
     const load = () =>
-      api<DisputeAlert[]>("/api/alerts", { signal: controller.signal }).then(
+      api<DisputeAlert[]>("/api/alerts?limit=20", { signal: controller.signal }).then(
         (result) => {
-          if (result.ok) setAlerts(result.data);
+          if (result.ok && Array.isArray(result.data)) setAlerts(result.data);
         },
         () => {
           // Aborted on unmount.
@@ -32,22 +39,25 @@ export function DisputeBanner() {
     };
   }, []);
 
-  const text = disputeBannerText(alerts);
-  if (!text) return null;
+  if (alerts.length === 0) return null;
   return (
-    <div className="banner banner-error dispute-banner" role="alert">
-      <strong>⚑ {text}</strong>
+    <div className="galat-strip" role="status">
       <ul>
-        {alerts.slice(0, 3).map((alert) => (
+        {alerts.slice(0, SHOWN).map((alert) => (
           <li key={alert.entry_id}>
-            {alert.customer_name}
-            {alert.customer_area ? ` · ${alert.customer_area}` : ""}: {formatINR(alert.amount_paise)}{" "}
-            {alert.kind} on {alert.entry_day_display}
-            {alert.reply_text ? ` — “${alert.reply_text}”` : ""}{" "}
-            <Link href={`/phone?customer=${alert.customer_id}`}>Open chat</Link>
+            <IconFlag size={18} />
+            <Link
+              href={`/records?tab=khata&customer=${encodeURIComponent(alert.customer_id)}&sub=whatsapp`}
+            >
+              {t("dashboard.dispute.text", {
+                name: alert.customer_name,
+                amount: formatINR(alert.amount_paise),
+              })}
+            </Link>
           </li>
         ))}
       </ul>
+      {alerts.length > SHOWN && <p>{t("dashboard.dispute.more")}</p>}
     </div>
   );
 }

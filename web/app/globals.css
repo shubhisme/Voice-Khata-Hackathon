@@ -1,95 +1,16 @@
-:root {
-  --bg: #fbfaf7;
-  --fg: #1d1b16;
-  --muted: #6b675d;
-  --border: #e2ded3;
-  --accent: #8a4b08;
-  --mock-bg: #fff1c2;
-  --mock-fg: #5c3d00;
-  --real-bg: #d8f3dc;
-  --real-fg: #14532d;
-  --pending-bg: #ece9f7;
-  --pending-fg: #3b3170;
-  --error-bg: #fde2e1;
-  --error-fg: #7f1d1d;
-  --success-bg: #d8f3dc;
-  --success-fg: #14532d;
-  color-scheme: light dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #16150f;
-    --fg: #ece9df;
-    --muted: #a39f93;
-    --border: #34322a;
-    --accent: #f0a04b;
-    --mock-bg: #4a3800;
-    --mock-fg: #ffe7a3;
-    --real-bg: #12391f;
-    --real-fg: #b7f0c5;
-    --pending-bg: #2a2550;
-    --pending-fg: #d6d0ff;
-    --error-bg: #4a1414;
-    --error-fg: #ffd1cf;
-    --success-bg: #12391f;
-    --success-fg: #b7f0c5;
-  }
-}
 
 * {
   box-sizing: border-box;
 }
 
-html,
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--fg);
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    "Noto Sans",
-    "Noto Sans Devanagari",
-    "Noto Sans Gujarati",
-    sans-serif;
-  line-height: 1.5;
-}
-
 a {
-  color: var(--accent);
+  color: var(--primary);
 }
 
 code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.9em;
   overflow-wrap: anywhere;
-}
-
-.site-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 1rem;
-  max-width: 56rem;
-  margin: 0 auto;
-  padding: 1rem 1.25rem;
-  border-bottom: 1px solid var(--border);
-}
-
-.brand {
-  font-weight: 700;
-  color: var(--fg);
-  text-decoration: none;
-}
-
-.container {
-  max-width: 56rem;
-  margin: 0 auto;
-  padding: 1.5rem 1.25rem 3rem;
 }
 
 .stack > * + * {
@@ -103,10 +24,6 @@ code {
   gap: 1rem;
 }
 
-h1 {
-  margin: 0;
-  font-size: 1.6rem;
-}
 
 .lead {
   font-size: 1.15rem;
@@ -251,25 +168,10 @@ th {
   }
 }
 
-.nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 1rem;
-}
-
-.nav a,
-.nav .link-button,
-.brand {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem; /* 44px tap target */
-}
-
 .link-button {
   padding: 0;
   border: 0;
-  color: var(--accent);
+  color: var(--primary);
   text-decoration: underline;
 }
 
@@ -312,9 +214,9 @@ select {
 
 button.primary {
   justify-self: start;
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--bg);
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
   font-weight: 600;
 }
 
@@ -348,7 +250,7 @@ button.primary {
 
 .turn-input:focus {
   outline: none;
-  border-color: var(--accent);
+  border-color: var(--primary);
 }
 
 .turn-actions {
@@ -386,7 +288,7 @@ button.primary {
   gap: 0.75rem;
   padding: 1.25rem;
   border: 1px solid var(--border);
-  border-left: 6px solid var(--accent);
+  border-left: 6px solid var(--primary);
   border-radius: 8px;
 }
 

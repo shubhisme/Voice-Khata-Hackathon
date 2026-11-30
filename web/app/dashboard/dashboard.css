@@ -1,0 +1,193 @@
+/* Dashboard styles (DESIGN.md section 5). Tokens only, no raw hex. Laptop only. */
+
+.dash-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.dash-date {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 16px;
+  min-height: 24px;
+}
+
+/* ---- Strips ------------------------------------------------------------------------ */
+.galat-strip {
+  background: var(--warning);
+  color: var(--on-primary);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+}
+.galat-strip ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.galat-strip li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.galat-strip a {
+  color: var(--on-primary);
+  font-weight: 700;
+  text-decoration: underline;
+}
+.galat-strip p {
+  margin: 8px 0 0;
+  font-size: 14px;
+}
+.galat-strip svg {
+  flex: none;
+}
+.dash-notice {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 8px 8px 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.dash-notice span {
+  flex: 1;
+}
+.dash-error p {
+  margin: 0 0 12px;
+}
+
+/* ---- Stat cards -------------------------------------------------------------------- */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.stat-grid .stat-card {
+  padding: 20px;
+}
+.stat-hl {
+  padding: 0 2px;
+}
+/* Haldi theme: turmeric highlight behind the primary number. */
+html[data-theme="haldi"] .stat-hl {
+  background: linear-gradient(to top, var(--accent) 0, var(--accent) 38%, transparent 38%);
+}
+
+/* ---- Layout ------------------------------------------------------------------------ */
+.dash-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.dash-right {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+.dash-grid h2 {
+  margin-bottom: 12px;
+}
+
+/* ---- Reminder list ------------------------------------------------------------------ */
+.remind-list,
+.activity-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.remind-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.remind-row:last-child {
+  border-bottom: 0;
+}
+.remind-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.remind-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.remind-amount {
+  font-weight: 700;
+}
+
+/* ---- Chart ------------------------------------------------------------------------- */
+.chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  font-size: 14px;
+}
+.chart-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.chart .hint {
+  margin: 8px 0 0;
+}
+
+/* ---- Activity feed ------------------------------------------------------------------ */
+.activity-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 8px;
+  margin: 0 -8px;
+  color: var(--text);
+  text-decoration: none;
+  border-radius: var(--radius);
+}
+.activity-row:hover {
+  background: var(--surface-2);
+}
+.act-mark {
+  flex: none;
+  width: 24px;
+  text-align: center;
+  font-weight: 700;
+}
+.act-mark-verified {
+  color: var(--success);
+}
+.act-mark-disputed {
+  color: var(--danger);
+}
+.act-mark-pending {
+  color: var(--text-muted);
+}
+.act-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.act-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.act-amount {
+  font-weight: 700;
+}

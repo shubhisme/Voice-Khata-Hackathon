@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 
-import { CustomersView } from "./CustomersView";
+import { LegacyRedirect } from "../records/LegacyRedirect";
 
 export const metadata: Metadata = {
-  title: "Customers · Voice Khata",
+  title: "Purane Records · Voice Khata",
 };
 
+// The customers list moved into Purane Records (customer khata, Naam sub-tab).
 export default function CustomersPage() {
-  return <CustomersView />;
+  return <LegacyRedirect from="customers" />;
 }
