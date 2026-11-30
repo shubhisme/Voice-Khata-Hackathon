@@ -1,0 +1,18 @@
+/* Settings (DESIGN.md section 7b). Renders inside the shell's content area. Tokens only. */
+
+.settings-card {
+  max-width: 640px;
+}
+.settings-form {
+  display: grid;
+  gap: 20px;
+  margin-top: 16px;
+}
+.settings-note {
+  margin: 0;
+}
+.settings-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}

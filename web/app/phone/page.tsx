@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 
-import { PhoneView } from "./PhoneView";
+import { LegacyRedirect } from "../records/LegacyRedirect";
 
 export const metadata: Metadata = {
-  title: "Customer phone · Voice Khata",
+  title: "Purane Records · Voice Khata",
 };
 
+// The customer phone moved into Purane Records (WhatsApp sub-tab).
 export default function PhonePage() {
-  return <PhoneView />;
+  return <LegacyRedirect from="phone" />;
 }

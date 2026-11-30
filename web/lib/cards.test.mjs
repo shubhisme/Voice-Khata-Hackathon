@@ -3,12 +3,20 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  CHIP_POLL_INTERVAL_MS,
+  CHIP_POLL_MAX_MS,
+  clarificationOptions,
   customerLabel,
   describeItem,
   isUndoPath,
   knownCards,
   listTitle,
+  normalizeWhatsappStatus,
+  parseLimitWarning,
+  reliabilityBadge,
   reliabilityLabel,
+  shouldPollChip,
+  whatsappChip,
 } from "./cards.ts";
 
 const ID = "0f192b35-39e3-4eb2-88f6-f8fbc1cac825";
@@ -194,4 +202,118 @@ test("feature 08 fields are optional, and only known confirmation states are acc
   const bogus = { ...balance, last_entries: [{ ...line, confirmation: "approved" }] };
   assert.deepEqual(knownCards([bogus]), []);
   assert.deepEqual(knownCards([{ ...balance, whatsapp_undeliverable_reason: 42 }]), []);
+});
+
+// ------------------------------------------------------------------ Khata redesign (B-8, B-9, B-4)
+
+test("limit_warning is kept when well formed and dropped, without dropping the card, when not", () => {
+  const warned = { ...saved, limit_warning: { limit_paise: 200000, balance_paise: 235000 } };
+  const [card] = knownCards([warned]);
+  assert.deepEqual(card.limit_warning, { limit_paise: 200000, balance_paise: 235000 });
+  for (const bad of [
+    { limit_paise: 2000.5, balance_paise: 100 },
+    { limit_paise: "2000", balance_paise: 100 },
+    { limit_paise: 100 },
+    "over",
+    7,
+    [],
+  ]) {
+    const [kept] = knownCards([{ ...saved, limit_warning: bad }]);
+    assert.equal(kept.type, "entry_saved");
+    assert.equal(kept.limit_warning, null);
+  }
+  assert.equal(knownCards([saved])[0].limit_warning, null);
+  assert.equal(parseLimitWarning(null), null);
+});
+
+test("a clarification card keeps well formed options and never throws on bad ones", () => {
+  const card = {
+    type: "clarification",
+    kind: "which_customer",
+    options: [
+      { position: 1, label: "Rakesh Sharma", area: "Station Road" },
+      { position: 2, label: "Sunita Sharma", area: null },
+      { position: 0, label: "zero" },
+      { position: 3, label: "" },
+      { position: "4", label: "string position" },
+      null,
+      "x",
+    ],
+  };
+  const [known] = knownCards([card]);
+  assert.equal(known.type, "clarification");
+  assert.deepEqual(known.options, [
+    { position: 1, label: "Rakesh Sharma", area: "Station Road" },
+    { position: 2, label: "Sunita Sharma", area: null },
+  ]);
+  assert.deepEqual(clarificationOptions(knownCards([saved, card])).map((o) => o.position), [1, 2]);
+  assert.deepEqual(clarificationOptions(knownCards([saved])), []);
+});
+
+test("a clarification card with no or malformed options is an empty list, not an error", () => {
+  assert.deepEqual(knownCards([{ type: "clarification" }])[0].options, []);
+  assert.deepEqual(knownCards([{ type: "clarification", options: "nope" }])[0].options, []);
+});
+
+test("the reliability badge comes from reliability.badge and is hidden otherwise", () => {
+  assert.equal(reliabilityBadge({ reliability: { badge: "risky", score: 20 } }), "risky");
+  assert.equal(reliabilityBadge({ reliability: { badge: "new", score: null } }), "new");
+  assert.equal(reliabilityBadge({ reliability: { badge: "great" } }), null);
+  assert.equal(reliabilityBadge({ reliability: null }), null);
+  assert.equal(reliabilityBadge({}), null);
+});
+
+test("WhatsApp chip: customer answers win and are final", () => {
+  assert.deepEqual(whatsappChip({ confirmation: "verified", whatsappStatus: "sent", mock: false }), {
+    kind: "verified",
+    final: true,
+  });
+  assert.deepEqual(whatsappChip({ confirmation: "disputed", whatsappStatus: "queued", mock: true }), {
+    kind: "disputed",
+    final: true,
+  });
+});
+
+test("WhatsApp chip: undeliverable is final, in mock and real mode", () => {
+  for (const mock of [true, false]) {
+    assert.deepEqual(whatsappChip({ whatsappStatus: "undeliverable", mock }), {
+      kind: "undeliverable",
+      final: true,
+    });
+  }
+});
+
+test("WhatsApp chip: mock mode shows simulated, real mode shows exactly what the backend says", () => {
+  for (const status of ["queued", "sent", "delivered", null]) {
+    assert.deepEqual(whatsappChip({ whatsappStatus: status, mock: true }), {
+      kind: "simulated",
+      final: false,
+    });
+  }
+  for (const status of ["queued", "sent", "delivered", "failed"]) {
+    assert.deepEqual(whatsappChip({ whatsappStatus: status, mock: false }), {
+      kind: status,
+      final: false,
+    });
+  }
+});
+
+test("WhatsApp chip: nothing known, or an unknown status, is queued and never sent", () => {
+  assert.deepEqual(whatsappChip({ mock: false }), { kind: "queued", final: false });
+  assert.deepEqual(whatsappChip({ whatsappStatus: "read", confirmation: "approved", mock: false }), {
+    kind: "queued",
+    final: false,
+  });
+  assert.equal(normalizeWhatsappStatus("sent"), "sent");
+  assert.equal(normalizeWhatsappStatus(5), null);
+});
+
+test("chip polling: visible tab, not final, under two minutes", () => {
+  assert.equal(CHIP_POLL_INTERVAL_MS, 10000);
+  assert.equal(CHIP_POLL_MAX_MS, 120000);
+  assert.equal(shouldPollChip({ final: false, elapsedMs: 10000, visible: true }), true);
+  assert.equal(shouldPollChip({ final: false, elapsedMs: 119999, visible: true }), true);
+  assert.equal(shouldPollChip({ final: false, elapsedMs: 120000, visible: true }), false);
+  assert.equal(shouldPollChip({ final: true, elapsedMs: 10000, visible: true }), false);
+  assert.equal(shouldPollChip({ final: false, elapsedMs: 10000, visible: false }), false);
 });

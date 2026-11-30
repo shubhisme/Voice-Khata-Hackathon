@@ -1,6 +1,13 @@
 // Typed turn cards (backend/app/graph/turn.py). Pure helpers, no UI. Money is integer paise
 // computed by the backend (balances from settle()); the browser only formats it.
 
+import type {
+  ClarificationCardData,
+  ClarificationOption,
+  LimitWarning,
+  ReliabilityBadge,
+  WhatsappStatus,
+} from "./api";
 import type { TurnCard } from "./turn";
 
 export interface LineItem {
@@ -31,6 +38,11 @@ export interface EntrySavedCard {
   undo: UndoAction;
   // Feature 04: set only when another customer of the shop shares a word of this name.
   customer_area?: string | null;
+  // B-9: set when the new balance is over the customer's limit; the entry is still saved.
+  limit_warning?: LimitWarning | null;
+  // Optional first WhatsApp state, if the backend ever sends it with the card (tolerant).
+  confirmation?: string | null;
+  whatsapp_status?: string | null;
 }
 
 export interface EntryReversedCard {
@@ -122,13 +134,17 @@ export interface DailySummaryCard {
   top_pending: ListRow[];
 }
 
+/** B-8: the question's answer options (only for a "which customer?" question). */
+export type ClarificationCard = ClarificationCardData;
+
 export type KnownCard =
   | EntrySavedCard
   | EntryReversedCard
   | CustomerCreatedCard
   | BalanceCard
   | CustomerListCard
-  | DailySummaryCard;
+  | DailySummaryCard
+  | ClarificationCard;
 
 const UNDO_PATH = /^\/api\/entries\/[0-9a-f-]{36}\/reverse$/;
 
@@ -263,12 +279,48 @@ function isDailySummary(card: TurnCard): card is TurnCard & DailySummaryCard {
   );
 }
 
+/** B-9: `{limit_paise, balance_paise}` as integers, else null (malformed is simply not shown). */
+export function parseLimitWarning(value: unknown): LimitWarning | null {
+  if (!isRecord(value)) return null;
+  if (!isInt(value.limit_paise) || !isInt(value.balance_paise)) return null;
+  return { limit_paise: value.limit_paise, balance_paise: value.balance_paise };
+}
+
+function parseOption(value: unknown): ClarificationOption | null {
+  if (!isRecord(value)) return null;
+  const { position, label, area } = value;
+  if (!isInt(position) || position < 1) return null;
+  if (typeof label !== "string" || label.trim() === "") return null;
+  return { position, label, area: typeof area === "string" && area !== "" ? area : null };
+}
+
+/** B-8: a clarification card with only its well-formed options, or null if it is not one. */
+export function parseClarification(card: TurnCard): ClarificationCardData | null {
+  if (card.type !== "clarification") return null;
+  const raw: unknown[] = Array.isArray(card.options) ? card.options : [];
+  const options: ClarificationOption[] = [];
+  for (const item of raw) {
+    const option = parseOption(item);
+    if (option) options.push(option);
+  }
+  const kind = typeof card.kind === "string" ? card.kind : undefined;
+  return { type: "clarification", kind, options };
+}
+
 /** The cards this UI can show, in order. Unknown or malformed cards are ignored. */
 export function knownCards(cards: readonly TurnCard[]): KnownCard[] {
   const out: KnownCard[] = [];
   for (const card of cards) {
+    if (isEntrySaved(card)) {
+      out.push({ ...card, limit_warning: parseLimitWarning(card.limit_warning) });
+      continue;
+    }
+    const clarification = parseClarification(card);
+    if (clarification) {
+      out.push(clarification);
+      continue;
+    }
     if (
-      isEntrySaved(card) ||
       isEntryReversed(card) ||
       isCustomerCreated(card) ||
       isBalance(card) ||
@@ -279,6 +331,80 @@ export function knownCards(cards: readonly TurnCard[]): KnownCard[] {
     }
   }
   return out;
+}
+
+/** The answer options of the first clarification card (empty when there is none). */
+export function clarificationOptions(cards: readonly KnownCard[]): ClarificationOption[] {
+  for (const card of cards) {
+    if (card.type === "clarification") return card.options;
+  }
+  return [];
+}
+
+const BADGES: readonly ReliabilityBadge[] = ["reliable", "watch", "risky", "new"];
+
+/** The badge to show on a balance card (`reliability.badge`), or null to hide it. */
+export function reliabilityBadge(card: Pick<BalanceCard, "reliability">): ReliabilityBadge | null {
+  const reliability = card.reliability;
+  if (!isRecord(reliability)) return null;
+  const badge = reliability.badge;
+  return BADGES.find((known) => known === badge) ?? null;
+}
+
+// ---------------------------------------------------------------- WhatsApp chip (feature 08, B-4)
+
+export type ChipKind =
+  | "queued"
+  | "sent"
+  | "delivered"
+  | "failed"
+  | "simulated"
+  | "verified"
+  | "disputed"
+  | "undeliverable";
+
+export interface ChipDecision {
+  kind: ChipKind;
+  /** No later answer can change this chip, so polling stops. */
+  final: boolean;
+}
+
+export const CHIP_POLL_INTERVAL_MS = 10_000;
+export const CHIP_POLL_MAX_MS = 120_000;
+
+const STATUSES: readonly WhatsappStatus[] = ["queued", "sent", "delivered", "undeliverable", "failed"];
+
+/** A status the backend reported, or null for anything else (never guessed). */
+export function normalizeWhatsappStatus(value: unknown): WhatsappStatus | null {
+  return STATUSES.find((known) => known === value) ?? null;
+}
+
+/**
+ * Which chip to show, from the customer's answer (`confirmation`) and the message state
+ * (`whatsapp_status`). Customer answers win; then undeliverable; then, when WhatsApp is
+ * simulated, the simulated chip; else exactly what the backend reports. Nothing known yet
+ * is "queued". `sent` is never invented.
+ */
+export function whatsappChip(input: {
+  confirmation?: unknown;
+  whatsappStatus?: unknown;
+  mock: boolean;
+}): ChipDecision {
+  if (input.confirmation === "verified") return { kind: "verified", final: true };
+  if (input.confirmation === "disputed") return { kind: "disputed", final: true };
+  const status = normalizeWhatsappStatus(input.whatsappStatus);
+  if (status === "undeliverable") return { kind: "undeliverable", final: true };
+  if (input.mock) return { kind: "simulated", final: false };
+  return { kind: status ?? "queued", final: false };
+}
+
+/** Poll only while the tab is visible, the chip is not final and under two minutes have passed. */
+export function shouldPollChip(args: {
+  final: boolean;
+  elapsedMs: number;
+  visible: boolean;
+}): boolean {
+  return !args.final && args.visible && args.elapsedMs < CHIP_POLL_MAX_MS;
 }
 
 /**

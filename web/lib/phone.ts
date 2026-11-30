@@ -113,6 +113,30 @@ export function deliveryText(
   return message.status;
 }
 
+/** i18n key (records.* in messages.records.ts) for the caption over a bubble. */
+export function messageTitleKey(
+  message: Pick<PhoneMessage, "direction" | "kind" | "label">,
+): string {
+  if (message.direction === "out") {
+    return message.kind ? `records.wa.kind.${message.kind}` : "records.wa.kind.other";
+  }
+  return message.label ? `records.wa.label.${message.label}` : "records.wa.label.reply";
+}
+
+/** Delivery of an outbound message as separate parts, so the screen can translate the status.
+ * `reason` is the backend's short code, shown as is. Null for inbound messages. */
+export function deliveryParts(
+  message: Pick<PhoneMessage, "direction" | "status" | "status_reason">,
+): { status: OutboundStatus; reason: string | null; failed: boolean } | null {
+  if (message.direction !== "out" || !message.status) return null;
+  const failed = message.status === "undeliverable" || message.status === "failed";
+  return {
+    status: message.status,
+    reason: failed ? message.status_reason : null,
+    failed,
+  };
+}
+
 /** The banner line: "2 customers disputed an entry", or null for none. */
 export function disputeBannerText(alerts: readonly unknown[]): string | null {
   if (alerts.length === 0) return null;
