@@ -7,14 +7,19 @@ and every change to the reply shape below only adds fields or card types.
 
 from __future__ import annotations
 
+import logging
 import uuid
+from collections.abc import Mapping, Sequence
 from datetime import date
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
-from app.models import Language, Shop
+from app.models import Language, Shop, Turn, utcnow
+from app.tenancy import shop_scoped_session
+
+logger = logging.getLogger("voicekhata.turn")
 
 TurnSource = Literal["text", "voice"]
 TurnStatus = Literal["stub", "ok", "clarify", "error"]
@@ -35,6 +40,14 @@ class UndoAction(BaseModel):
 
     method: Literal["POST"] = "POST"
     path: str
+
+
+class LimitWarning(BaseModel):
+    """UI redesign B-9: the entry was saved, and it pushed the customer over their credit
+    limit. Both numbers are integer paise from ``credit_check`` (the limit and the new balance)."""
+
+    limit_paise: int
+    balance_paise: int
 
 
 class EntrySavedCard(TurnCard):
@@ -58,6 +71,9 @@ class EntrySavedCard(TurnCard):
     # Feature 04: the customer's area, set only when another customer of the shop shares a
     # word of this name ("Rakesh Sharma" / "Sunita Sharma"), so the shopkeeper sees which one.
     customer_area: str | None = None
+    # UI redesign B-9: set when this entry pushed the customer's balance over their limit.
+    # The entry is saved either way. None otherwise.
+    limit_warning: LimitWarning | None = None
 
 
 class EntryReversedCard(TurnCard):
@@ -160,13 +176,51 @@ class DailySummaryCard(TurnCard):
     top_pending: list[ListRow] = Field(default_factory=list)
 
 
+class ClarificationOption(BaseModel):
+    """One answer to "which customer?". ``position`` (1-based) is the number the backend
+    already accepts as the answer, so a chip submits ``str(position)`` as the next turn."""
+
+    position: int
+    label: str
+    area: str | None = None
+
+
+class ClarificationCard(TurnCard):
+    """UI redesign B-8: the graph paused with a question (``status="clarify"``). ``kind`` is
+    the question's kind (``customer``, ``amount``, ``direction``, ``date``, ``new_customer``...).
+    ``options`` is filled only for a "which customer?" question and is empty otherwise;
+    ``reply_text`` stays the full question."""
+
+    type: Literal["clarification"] = "clarification"
+    kind: str
+    options: list[ClarificationOption] = Field(default_factory=list)
+
+
+def clarification_card(kind: str, options: Sequence[Mapping[str, object]]) -> ClarificationCard:
+    """The card for a pending question. Pure: ``options`` are the pending question's options
+    (``customer_id``, ``name``, ``area``, in the order the question lists them)."""
+    chips: list[ClarificationOption] = []
+    if kind == "customer":
+        for n, option in enumerate(options, start=1):
+            area = option.get("area")
+            chips.append(
+                ClarificationOption(
+                    position=n,
+                    label=str(option["name"]),
+                    area=area if isinstance(area, str) else None,
+                )
+            )
+    return ClarificationCard(kind=kind, options=chips)
+
+
 Card = Annotated[
     EntrySavedCard
     | EntryReversedCard
     | CustomerCreatedCard
     | BalanceCard
     | CustomerListCard
-    | DailySummaryCard,
+    | DailySummaryCard
+    | ClarificationCard,
     Field(discriminator="type"),
 ]
 
@@ -194,4 +248,63 @@ def run_turn(db: Session, shop: Shop, text: str, *, source: TurnSource) -> TurnR
     """
     from app.graph.engine import get_turn_engine  # the engine imports this module
 
-    return get_turn_engine().run(db, shop, text, source=source)
+    shop_id = shop.id  # read now: the engine may roll the session back, which expires ``shop``
+    engine = get_turn_engine()
+    reply = engine.run(db, shop, text, source=source)
+    log_turn(db, shop_id, reply, engine.last_intent)
+    return reply
+
+
+# ------------------------------------------------------------------ conversation log (B-5)
+
+
+def log_fields(reply: TurnReply) -> tuple[uuid.UUID | None, list[str]]:
+    """``(customer_id, entry_ids)`` of a reply, read from its cards. Pure.
+
+    The customer is the first card that names one. ``entry_ids`` are the ledger entries the
+    turn wrote: each saved entry, and for a voice undo or correction the reversal and the
+    replacement.
+    """
+    customer_id: uuid.UUID | None = None
+    entry_ids: list[str] = []
+    for card in reply.cards:
+        named = getattr(card, "customer_id", None)
+        if customer_id is None and isinstance(named, uuid.UUID):
+            customer_id = named
+        if isinstance(card, EntrySavedCard):
+            entry_ids.append(str(card.entry_id))
+        elif isinstance(card, EntryReversedCard):
+            entry_ids.append(str(card.reversal_entry_id))
+            if card.replacement_entry_id is not None:
+                entry_ids.append(str(card.replacement_entry_id))
+    return customer_id, entry_ids
+
+
+def log_turn(db: Session, shop_id: uuid.UUID, reply: TurnReply, intent: str | None) -> None:
+    """Append one ``turns`` row for this message, in its own session and commit.
+
+    Never raises and never changes the reply: a failure is logged by exception type only
+    (the text is the shopkeeper's own words and is never logged). ``db`` is used only to find
+    the engine to write through; its transaction is not touched.
+    """
+    try:
+        customer_id, entry_ids = log_fields(reply)
+        factory = sessionmaker(bind=db.get_bind(), expire_on_commit=False)
+        with shop_scoped_session(shop_id, factory) as session:
+            session.add(
+                Turn(
+                    turn_id=reply.turn_id,
+                    source=reply.source,
+                    input_text=reply.input_text,
+                    reply_text=reply.reply_text,
+                    reply_language=reply.reply_language,
+                    status=reply.status,
+                    intent=intent,
+                    customer_id=customer_id,
+                    entry_ids=entry_ids,
+                    created_at=utcnow(),
+                )
+            )
+            session.commit()
+    except Exception as exc:  # noqa: BLE001 - a log failure must never fail the turn
+        logger.warning("turn log write failed: %s", type(exc).__name__)

@@ -13,6 +13,7 @@ from pydantic import BaseModel
 
 from app.config import Settings, get_settings
 from app.modes import IntegrationState, detect_modes
+from app.seed import DEMO_PASSWORD, DEMO_SHOPS
 from app.services.ngrok import fetch_ngrok_public_url
 from app.services.public_url import (
     TWILIO_STATUS_WEBHOOK_PATH,
@@ -74,6 +75,31 @@ class TwilioWebhookOut(BaseModel):
     status_url: str
 
 
+class DemoAccountOut(BaseModel):
+    label: str
+    email: str
+    password: str
+
+
+def demo_accounts(settings: Settings) -> list[DemoAccountOut]:
+    """The seeded demo logins, for the login page's one-tap buttons (UI redesign B-7).
+
+    Empty unless ``SEED_DEMO`` is on. This publishes the demo password on a public route, by
+    design and only in demo mode: the seed uses the same documented credentials. Email and
+    password come from the seed module's constants, never duplicated here.
+    """
+    if not settings.seed_demo:
+        return []
+    return [
+        DemoAccountOut(
+            label=f"{shop.name} · {shop.preferred_language.value.capitalize()}",
+            email=shop.email,
+            password=DEMO_PASSWORD,
+        )
+        for shop in DEMO_SHOPS
+    ]
+
+
 class StatusResponse(BaseModel):
     service: str
     mock_mode_forced: bool
@@ -83,6 +109,7 @@ class StatusResponse(BaseModel):
     public_base_url: str
     public_base_url_source: PublicUrlSource
     twilio_webhook: TwilioWebhookOut
+    demo_accounts: list[DemoAccountOut] = []
 
 
 def get_ngrok_transport() -> httpx.AsyncBaseTransport | None:
@@ -133,4 +160,5 @@ async def status(
             status_path=TWILIO_STATUS_WEBHOOK_PATH,
             status_url=base_url + TWILIO_STATUS_WEBHOOK_PATH,
         ),
+        demo_accounts=demo_accounts(settings),
     )

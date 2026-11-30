@@ -32,6 +32,7 @@ from app.models.entry import (
 )
 from app.models.reminder import Reminder, ReminderStatus, ReminderTone
 from app.models.shop import Shop
+from app.models.turn import Turn
 
 # Feature 08. Importing it also registers the append-only guard on entry_confirmations.
 from app.models.whatsapp import (
@@ -74,6 +75,7 @@ __all__ = [
     "ReminderTone",
     "Shop",
     "ShopScoped",
+    "Turn",
     "UTCDateTime",
     "entry_order_key",
     "utcnow",

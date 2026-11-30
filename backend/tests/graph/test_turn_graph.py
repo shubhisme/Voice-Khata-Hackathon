@@ -101,7 +101,7 @@ def test_multi_entry_in_the_sharma_shop_asks_which_sharma_then_saves_all(
     assert first.status == "clarify"
     assert "Rakesh Sharma, Station Road" in first.reply_text
     assert "Sunita Sharma, Gali No. 3" in first.reply_text
-    assert first.cards == []
+    assert [c.type for c in first.cards] == ["clarification"]  # B-8
     assert sharma.entries() == []  # nothing saved while asking
 
     second = sharma.say(answer)

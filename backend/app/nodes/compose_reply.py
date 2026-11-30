@@ -118,7 +118,24 @@ def _promise_date(fact: SavedFact) -> date | None:
     return date.fromisoformat(iso) if iso else None
 
 
-def _saved_cards(saved: list[SavedFact]) -> list[dict[str, Any]]:
+def _limit_warning(
+    over_limit_map: dict[int, dict[str, Any]], index: int
+) -> dict[str, int] | None:
+    """The card's ``limit_warning`` for the ``index``-th saved entry, from what
+    ``credit_check`` computed (no arithmetic here), or None."""
+    warning = over_limit_map.get(index)
+    if warning is None:
+        return None
+    return {
+        "limit_paise": warning["limit_paise"],
+        "balance_paise": warning["new_balance_paise"],
+    }
+
+
+def _saved_cards(
+    saved: list[SavedFact], over_limit: list[dict[str, Any]] | None = None
+) -> list[dict[str, Any]]:
+    over_limit_map = {w["entry_index"]: w for w in (over_limit or [])}
     return [
         EntrySavedCard.model_validate(
             {
@@ -136,9 +153,10 @@ def _saved_cards(saved: list[SavedFact]) -> list[dict[str, Any]]:
                 ),
                 "undo": UndoAction(path=f"/api/entries/{fact['entry_id']}/reverse"),
                 "customer_area": fact.get("customer_area"),
+                "limit_warning": _limit_warning(over_limit_map, n),
             }
         ).model_dump(mode="json")
-        for fact in saved
+        for n, fact in enumerate(saved)
     ]
 
 
@@ -427,7 +445,7 @@ def compose(state: TurnState) -> tuple[str, list[dict[str, Any]]]:
         text = _saved_text(language, saved, over_limit)
         if created:
             text = _created_text(language, created) + "\n" + text
-        return text, _created_cards(created) + _saved_cards(saved)
+        return text, _created_cards(created) + _saved_cards(saved, over_limit)
     if outcome == "customer_created":
         return _created_text(language, created), _created_cards(created)
     if outcome == "number_taken":

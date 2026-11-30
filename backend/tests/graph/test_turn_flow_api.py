@@ -62,7 +62,7 @@ def test_a_clarification_over_http(client: TestClient) -> None:
     )
     first = turn(client, "Sharma ji 450, Verma ji ne 200 wapas diye, Gupta ji ke 80 ka doodh")
     assert first["status"] == "clarify"
-    assert first["cards"] == []
+    assert [c["type"] for c in first["cards"]] == ["clarification"]  # B-8
     assert client.get("/api/entries").json() == []
     second = turn(client, "Station Road wale")
     assert second["status"] == "ok"

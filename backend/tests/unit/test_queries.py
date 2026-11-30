@@ -180,7 +180,7 @@ def test_an_ambiguous_sharma_gets_which_one_and_the_answer_gets_the_balance(
     first = turns.say("Sharma ji ka kitna baaki hai")
     assert first.status == "clarify"
     assert first.reply_text.startswith("Kaun se Sharma ji?")
-    assert first.cards == []
+    assert [c.type for c in first.cards] == ["clarification"]  # B-8: only the question card
     reply = turns.say("Station Road wale")
     assert reply.status == "ok"
     card = only_card(reply, BalanceCard)

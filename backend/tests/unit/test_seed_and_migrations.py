@@ -138,7 +138,7 @@ def test_alembic_upgrade_and_downgrade_whole_chain(tmp_path: Path) -> None:
 
     command.upgrade(cfg, "head")
     command.upgrade(cfg, "head")  # re-running is a no-op
-    assert _version(url) == "0008"
+    assert _version(url) == "0009"
     assert _tables(url) == {
         "alembic_version",
         "shops",
@@ -150,6 +150,7 @@ def test_alembic_upgrade_and_downgrade_whole_chain(tmp_path: Path) -> None:
         "outbound_messages",
         "inbound_messages",
         "entry_confirmations",
+        "turns",
     }
 
     command.downgrade(cfg, "0001")
@@ -157,7 +158,7 @@ def test_alembic_upgrade_and_downgrade_whole_chain(tmp_path: Path) -> None:
     assert _tables(url) == {"alembic_version"}
 
     command.upgrade(cfg, "head")  # and back up again cleanly
-    assert _version(url) == "0008"
+    assert _version(url) == "0009"
 
 
 def test_alembic_0002_to_0003_adds_and_removes_entries_and_triggers(tmp_path: Path) -> None:
@@ -185,7 +186,7 @@ def test_alembic_has_exactly_one_head() -> None:
     from alembic.script import ScriptDirectory
 
     heads = ScriptDirectory.from_config(_alembic_config("sqlite://")).get_heads()
-    assert heads == ["0008"]
+    assert heads == ["0009"]
 
 
 def test_postgres_offline_sql_creates_and_drops_the_triggers(
@@ -417,6 +418,60 @@ def test_alembic_0007_to_0008_adds_and_removes_the_whatsapp_tables(tmp_path: Pat
     assert {"shops", "customers", "entries", "customer_aliases", "reminders"} <= _tables(url)
     command.upgrade(cfg, "0008")
     assert new_tables <= _tables(url)
+
+
+def test_alembic_0008_to_0009_adds_and_removes_the_turns_table(tmp_path: Path) -> None:
+    """UI redesign B-5: one new shop-scoped table, and no change to the ledger tables."""
+    url = f"sqlite:///{tmp_path / 'turns.db'}"
+    cfg = _alembic_config(url)
+    command.upgrade(cfg, "0008")
+    assert "turns" not in _tables(url)
+    engine = create_engine(url)
+    entry_columns = {c["name"] for c in inspect(engine).get_columns("entries")}
+    engine.dispose()
+
+    command.upgrade(cfg, "0009")
+    assert _version(url) == "0009"
+    assert "turns" in _tables(url)
+    engine = create_engine(url)
+    inspector = inspect(engine)
+    assert {c["name"] for c in inspector.get_columns("entries")} == entry_columns
+    assert {c["name"] for c in inspector.get_columns("turns")} == {
+        "id",
+        "shop_id",
+        "turn_id",
+        "source",
+        "input_text",
+        "reply_text",
+        "reply_language",
+        "status",
+        "intent",
+        "customer_id",
+        "entry_ids",
+        "created_at",
+    }
+    indexed = {tuple(i["column_names"]) for i in inspector.get_indexes("turns")}
+    assert {("shop_id",), ("turn_id",), ("customer_id",), ("created_at",)} <= indexed
+    engine.dispose()
+
+    command.downgrade(cfg, "0008")
+    assert _version(url) == "0008"
+    assert "turns" not in _tables(url)
+    assert {"shops", "customers", "entries", "reminders", "outbound_messages"} <= _tables(url)
+    command.upgrade(cfg, "0009")
+    assert "turns" in _tables(url)
+
+
+def test_postgres_offline_sql_for_0009_creates_and_drops_the_turns_table(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    cfg = _alembic_config("postgresql+psycopg://u:p@localhost/x")
+    command.upgrade(cfg, "0008:0009", sql=True)
+    up = capsys.readouterr().out
+    assert "CREATE TABLE turns" in up
+    command.downgrade(cfg, "0009:0008", sql=True)
+    down = capsys.readouterr().out
+    assert "DROP TABLE turns;" in down
 
 
 def test_postgres_offline_sql_for_0008_creates_the_whatsapp_tables(

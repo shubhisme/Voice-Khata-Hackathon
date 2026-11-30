@@ -68,6 +68,7 @@ def test_shape_in_default_mock_mode(
         "service",
         "mock_mode_forced",
         "any_mock",
+        "demo_accounts",
         "integrations",
         "ngrok",
         "public_base_url",
