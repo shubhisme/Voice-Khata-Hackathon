@@ -101,6 +101,8 @@ services:
     environment:
       # Read at request time by web/app/api/[...path]/route.ts (not baked into the build).
       API_INTERNAL_URL: ${API_INTERNAL_URL:-http://api:8000}
+      # Read per request by web/app/ui-config/route.ts (Khata screen hint). Empty = generic text.
+      WISPR_HOTKEY_LABEL: ${WISPR_HOTKEY_LABEL:-}
     ports:
       - "3000:3000"
     depends_on:

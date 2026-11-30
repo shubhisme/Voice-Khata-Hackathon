@@ -1,0 +1,97 @@
+/* Theme tokens (DESIGN.md section 2). Components read these tokens, never raw hex.
+   The theme is set on <html data-theme="bahi|haldi|neel"> (default bahi).
+   Contrast figures in DESIGN.md are calculated, not yet measured in a browser. */
+
+html,
+html[data-theme="bahi"] {
+  --bg: #f6eedc;
+  --surface: #fffbf0;
+  --surface-2: #efe3c6;
+  --border: #d9c9a3;
+  --text: #2a2420;
+  --text-muted: #6b5d4a;
+  --primary: #7b1e2b;
+  --on-primary: #ffffff;
+  --accent: #b8862b;
+  --accent-text: #7a5712;
+  --on-band-accent: #e5b65c;
+  --number-ink: #1f2a5a;
+  --success: #2e6b3a;
+  --warning: #935800;
+  --danger: #b3261e;
+  --radius: 4px;
+  --shadow: none;
+  --font-heading: "Mukta", "Noto Sans Devanagari", "Noto Sans Gujarati", system-ui, sans-serif;
+  --font-body: "Mukta", "Noto Sans Devanagari", "Noto Sans Gujarati", system-ui, sans-serif;
+  --heading-weight: 700;
+  --card-top: 3px solid var(--primary);
+  --card-top-width: 3px;
+}
+
+html[data-theme="haldi"] {
+  --bg: #fff8e7;
+  --surface: #ffffff;
+  --surface-2: #fff0c9;
+  --border: #f0dca8;
+  --text: #3a2a12;
+  --text-muted: #7a6140;
+  --primary: #b34d00;
+  --on-primary: #ffffff;
+  --accent: #f2b705;
+  --accent-text: #7a5a00;
+  --on-band-accent: #ffe08a;
+  --number-ink: #3a2a12;
+  --success: #1e7a46;
+  --warning: #935800;
+  --danger: #c0392b;
+  --radius: 16px;
+  --shadow: 0 6px 18px rgba(217, 99, 15, 0.12);
+  --font-heading: "Poppins", "Noto Sans Devanagari", "Noto Sans Gujarati", system-ui, sans-serif;
+  --font-body: "Poppins", "Noto Sans Devanagari", "Noto Sans Gujarati", system-ui, sans-serif;
+  --heading-weight: 600;
+  --card-top: 6px dotted var(--accent);
+  --card-top-width: 6px;
+}
+
+html[data-theme="neel"] {
+  --bg: #f3f6fb;
+  --surface: #ffffff;
+  --surface-2: #e8eef8;
+  --border: #d3dceb;
+  --text: #14213d;
+  --text-muted: #52607a;
+  --primary: #2b3a8c;
+  --on-primary: #ffffff;
+  --accent: #5b7f2b;
+  --accent-text: #4a6a22;
+  --on-band-accent: #c9e39b;
+  --number-ink: #14213d;
+  --success: #2e7d32;
+  --warning: #a15c00;
+  --danger: #c62828;
+  --radius: 10px;
+  --shadow: 0 2px 10px rgba(20, 33, 61, 0.08);
+  --font-heading: "Hind", "Noto Sans Devanagari", "Noto Sans Gujarati", system-ui, sans-serif;
+  --font-body: "Hind", "Noto Sans Devanagari", "Noto Sans Gujarati", system-ui, sans-serif;
+  --heading-weight: 600;
+  --card-top: 3px solid var(--primary);
+  --card-top-width: 3px;
+}
+
+/* Legacy names still used by globals.css (status page and old classes). Derived from the
+   tokens above so every theme stays consistent. New code uses the tokens directly. */
+html {
+  --fg: var(--text);
+  --muted: var(--text-muted);
+  --error-bg: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  --error-fg: var(--danger);
+  --mock-bg: color-mix(in srgb, var(--warning) 14%, var(--surface));
+  --mock-fg: var(--warning);
+  --real-bg: color-mix(in srgb, var(--success) 14%, var(--surface));
+  --real-fg: var(--success);
+  --pending-bg: var(--surface-2);
+  --pending-fg: var(--text-muted);
+  --success-bg: color-mix(in srgb, var(--success) 14%, var(--surface));
+  --success-fg: var(--success);
+  color-scheme: light;
+}

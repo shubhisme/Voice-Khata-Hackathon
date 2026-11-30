@@ -1,0 +1,415 @@
+/* Base, shell and shared components (DESIGN.md sections 3 and 8). Tokens only, no raw hex.
+   Laptop only: designed for 1366x768 and up, min width 1280px. No mobile breakpoints. */
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 24px;
+}
+html {
+  min-width: 1280px;
+}
+html[data-theme="bahi"] body {
+  /* faint ruled-paper lines, 1px every 32px */
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 31px,
+    rgba(179, 38, 30, 0.1) 31px,
+    rgba(179, 38, 30, 0.1) 32px
+  );
+}
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading);
+  font-weight: var(--heading-weight);
+  color: var(--text);
+}
+h1 {
+  font-size: 28px;
+  line-height: 36px;
+  margin: 0;
+}
+h2 {
+  font-size: 20px;
+  line-height: 28px;
+  margin: 0;
+}
+a {
+  color: var(--primary);
+}
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+  color: var(--number-ink);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---- Shell ---------------------------------------------------------------------- */
+.shell {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  min-height: 100vh;
+}
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+.sidebar-band {
+  background: var(--primary);
+  color: var(--on-primary);
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  min-height: 64px;
+}
+html[data-theme="haldi"] .sidebar-band {
+  border-bottom: 6px dotted var(--on-band-accent);
+}
+html[data-theme="neel"] .sidebar-band {
+  background-image: radial-gradient(
+    circle at 6px 6px,
+    rgba(255, 255, 255, 0.06) 2px,
+    transparent 3px
+  );
+  background-size: 14px 14px;
+}
+.sidebar-nav {
+  display: grid;
+  gap: 4px;
+  padding: 16px 12px;
+  flex: 1;
+  align-content: start;
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--text);
+  text-decoration: none;
+  border-radius: var(--radius);
+  border-left: 4px solid transparent;
+}
+.nav-item:hover {
+  background: var(--surface-2);
+}
+.nav-item[aria-current="page"] {
+  background: var(--surface-2);
+  border-left-color: var(--primary);
+  font-weight: 700;
+}
+.nav-item svg {
+  flex: none;
+}
+.sidebar-foot {
+  display: grid;
+  gap: 10px;
+  padding: 16px 20px;
+  border-top: 1px solid var(--border);
+}
+.sidebar-shop {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.sidebar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.theme-dots {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.theme-dot {
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  cursor: pointer;
+}
+.theme-dot[aria-pressed="true"] {
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.theme-dot[data-theme-value="bahi"] {
+  background: #7b1e2b;
+}
+.theme-dot[data-theme-value="haldi"] {
+  background: #f2b705;
+}
+.theme-dot[data-theme-value="neel"] {
+  background: #2b3a8c;
+}
+.main-col {
+  min-width: 0;
+}
+.topbar {
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 32px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+html[data-theme="haldi"] .topbar {
+  border-top: 6px dotted var(--accent);
+  height: 70px;
+}
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.lang-chip {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  width: auto;
+}
+.content {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 24px 32px 48px;
+}
+.public-wrap {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 24px 32px 48px;
+}
+.page-stack > * + * {
+  margin-top: 24px;
+}
+
+/* ---- Shared components ------------------------------------------------------------ */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: var(--on-primary);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.btn-secondary {
+  background: transparent;
+  color: var(--primary);
+}
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--primary);
+}
+.btn-ghost:hover,
+.btn-secondary:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 24px;
+}
+html[data-theme="bahi"] .card,
+html[data-theme="neel"] .card {
+  border-top: var(--card-top);
+}
+html[data-theme="haldi"] .card {
+  border-top: var(--card-top);
+}
+.field {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+.input,
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+}
+.input[aria-invalid="true"],
+.field input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.field-error {
+  color: var(--danger);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+}
+.hint {
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+}
+.stat-card .stat-label {
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+.stat-card .stat-num {
+  font-size: 40px;
+  line-height: 44px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--number-ink);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--surface-2);
+  color: var(--text);
+}
+.chip-danger {
+  background: var(--danger);
+  color: #fff;
+}
+.chip-success {
+  background: var(--success);
+  color: #fff;
+}
+.chip-warning {
+  background: var(--warning);
+  color: #fff;
+}
+.chip-neutral {
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+.chip-simulated {
+  border: 1px dashed var(--text-muted);
+  background: transparent;
+  color: var(--text-muted);
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.table th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 14px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.table td.amount,
+.table th.amount {
+  text-align: right;
+}
+.table td,
+.table th {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+.table .amount {
+  text-align: right;
+}
+html:not([data-theme="bahi"]) .table tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--surface-2) 45%, var(--surface));
+}
+.toast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 50;
+  padding: 12px 18px;
+  border-radius: var(--radius);
+  background: var(--text);
+  color: var(--surface);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--text-muted);
+}
+.logo-wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.15em;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  line-height: 1;
+}
+.logo-wordmark .wm-voice {
+  color: var(--text);
+}
+.logo-wordmark .wm-khata {
+  color: var(--primary);
+}
+.logo-wordmark-band .wm-voice {
+  color: var(--on-primary);
+}
+.logo-wordmark-band .wm-khata {
+  color: var(--on-band-accent);
+}
