@@ -224,11 +224,14 @@ def draft_reminder_message(
 
 
 def _cancel_reminders_for_entry(db: Session, entry_id: str | uuid.UUID) -> None:
-    """Mark all reminders for an entry as CANCELLED (e.g., when entry is reversed)."""
+    """Mark an entry's still-queued reminders CANCELLED (reversed or fully paid). Sent ones
+    stay as they are: they are history."""
     if isinstance(entry_id, str):
         entry_id = uuid.UUID(entry_id)
-    
-    db.query(Reminder).filter(Reminder.entry_id == entry_id).update(
+
+    db.query(Reminder).filter(
+        Reminder.entry_id == entry_id, Reminder.status == ReminderStatus.QUEUED
+    ).update(
         {Reminder.status: ReminderStatus.CANCELLED},
         synchronize_session=False,
     )
