@@ -7,6 +7,7 @@ Messages respect quiet hours (21:00–08:00 IST) and are drafted in the customer
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -33,6 +34,42 @@ MAX_TONE_REMINDERS = 3
 # Quiet hours: no reminders between 21:00 and 08:00 IST.
 QUIET_HOURS_START = 21  # 21:00 IST
 QUIET_HOURS_END = 8     # 08:00 IST
+
+
+# SPEC §5 rule 6: a reminder never threatens, shames or mentions police or court. Whole words
+# or phrases (matched on word boundaries, so a customer's name cannot trip them by accident),
+# lower-cased. Roman forms are checked for every language because messages mix scripts.
+BANNED_PHRASES: dict[Language, tuple[str, ...]] = {
+    Language.HINGLISH: (
+        "police", "thana", "thaane", "court", "kachehri", "case karunga", "case kar dunga",
+        "dhamki", "dhamkee", "chor", "badnaam", "bezzati", "beizzati", "sharam karo",
+        "jail", "fir karunga", "complaint karunga", "threat", "shame on you",
+    ),
+    Language.HINDI: (
+        "पुलिस", "थाना", "थाने", "कोर्ट", "अदालत", "कचहरी", "धमकी", "चोर", "बदनाम",
+        "बेइज्जत", "बेइज़्ज़ती", "शर्म करो", "जेल", "केस कर दूँगा", "केस कर दूंगा",
+    ),
+    Language.MARATHI: (
+        "पोलीस", "पोलिस", "ठाणे", "कोर्ट", "न्यायालय", "कचेरी", "धमकी", "चोर", "बदनाम",
+        "अब्रू", "बेइज्जती", "लाज वाटू द्या", "तुरुंग", "जेल", "केस करेन",
+    ),
+    Language.GUJARATI: (
+        "પોલીસ", "પોલિસ", "થાણું", "થાણા", "કોર્ટ", "અદાલત", "કચેરી", "ધમકી", "ચોર",
+        "બદનામ", "બેઇજ્જતી", "શરમ કરો", "જેલ", "કેસ કરીશ",
+    ),
+}
+_WORD_SPLIT = re.compile(r"[\s.,;:!?।॥|()\[\]{}\"'“”‘’\-–—/\\]+")
+
+
+def _words(text: str) -> str:
+    return " " + " ".join(w for w in _WORD_SPLIT.split(text.lower()) if w) + " "
+
+
+def contains_banned(text: str, language: Language) -> bool:
+    """True when ``text`` has a threat, shaming or police/court word (see BANNED_PHRASES)."""
+    padded = _words(text)
+    wanted = BANNED_PHRASES[Language.HINGLISH] + BANNED_PHRASES.get(language, ())
+    return any(f" {phrase.lower()} " in padded for phrase in wanted)
 
 
 def is_quiet_hour(dt: datetime) -> bool:
